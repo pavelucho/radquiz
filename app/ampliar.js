@@ -12,6 +12,7 @@
 // escritorio, el botón derecho ajusta la ventana sin activar el modo. Cada figura se abre siempre como es.
 
 import { movimientoActivo } from "./movimiento.js";
+import { activarSeries, serieDe } from "./serie.js";
 
 const ACERCAR_TOQUE = 2.5;   // un toque sobre la figura ajustada la deja a 2,5 veces, centrada en el punto tocado
 const PASO = 1.5;            // botones + y −, y teclas + y −
@@ -32,6 +33,8 @@ let gesto = null;             // lo que hacen los dedos desde que el último baj
 let ultimoToque = 0;
 let inercia = 0;              // requestAnimationFrame del deslizamiento que sigue a un arrastre rápido
 let foco = null;              // lo que tenía el foco antes de abrir, para devolvérselo
+let serie = null;             // el visor de app/serie.js si la figura es una serie: aquí se recorre arrastrando
+let botonCine, etiquetaCorte;
 let volviendo = false;        // cerrar con ✕ hace history.back(), y su popstate llega después
 
 export function activarAmpliacion() {
@@ -47,6 +50,7 @@ export function activarAmpliacion() {
       <feFuncB type="linear"/></feComponentTransfer></filter></svg>
     <img alt="" draggable="false">
     <p class="ampliar-ayuda"></p>
+    <p class="ampliar-corte" hidden aria-live="polite"></p>
     <div class="ampliar-ventana" hidden>
       <span class="ampliar-lectura"></span>
       <button type="button" data-a="invertir" aria-pressed="false">Invertir</button>
@@ -58,6 +62,7 @@ export function activarAmpliacion() {
       <span class="ampliar-nivel" aria-live="polite">100 %</span>
       <button type="button" data-a="acercar" aria-label="Acercar">+</button>
       <button type="button" data-a="ajustar">Ajustar</button>
+      <button type="button" data-a="cine" hidden aria-label="Reproducir el cine">▶</button>
       <button type="button" data-a="ventana" aria-pressed="false" title="Ventana: contraste y brillo (V)">Ventana</button>
       <button type="button" data-a="cerrar" aria-label="Cerrar">✕</button>
     </div>`;
@@ -72,12 +77,19 @@ export function activarAmpliacion() {
   botonVentana = capa.querySelector("[data-a=ventana]");
   botonInvertir = capa.querySelector("[data-a=invertir]");
   funciones = [...capa.querySelectorAll("feFuncR, feFuncG, feFuncB")];
+  botonCine = capa.querySelector("[data-a=cine]");
+  etiquetaCorte = capa.querySelector(".ampliar-corte");
+  activarSeries();
 
   document.addEventListener("click", (e) => {
     const origen = e.target.closest("[data-zoom]");
     if (origen && origen.src && !capa.contains(origen)) abrir(origen);
   });
-  img.addEventListener("load", ajustar);
+  img.addEventListener("load", () => {
+    // Pasar de corte en una serie no es otra figura: el acercamiento y la ventana se quedan como estaban.
+    if (img.dataset.corte) delete img.dataset.corte;
+    else ajustar();
+  });
   capa.addEventListener("click", (e) => {
     const accion = e.target.closest("[data-a]")?.dataset.a;
     if (accion === "cerrar") cerrar();
@@ -87,6 +99,7 @@ export function activarAmpliacion() {
     else if (accion === "ventana") alternarVentana();
     else if (accion === "invertir") { invertida = !invertida; pintarVentana(); }
     else if (accion === "restablecer") restablecerVentana();
+    else if (accion === "cine") { serie?.alternar(); pintarCorte(); }
   });
   capa.addEventListener("pointerdown", bajar);
   capa.addEventListener("pointermove", mover);
@@ -112,9 +125,25 @@ export function activarAmpliacion() {
 function abrir(origen) {
   foco = document.activeElement;
   img.alt = origen.alt || "";
-  ayuda.textContent = matchMedia("(pointer: coarse)").matches
-    ? "Toca o pellizca para acercar · desliza hacia abajo para cerrar"
-    : "Clic o rueda para acercar · arrastra para mover · botón derecho: ventana · Esc cierra";
+  serie = serieDe(origen);
+  const tactil = matchMedia("(pointer: coarse)").matches;
+  if (serie) {
+    // Una serie se recorre como en un PACS: arrastrar arriba o abajo y la rueda pasan de corte; el pellizco y
+    // Ctrl + rueda acercan. Deslizar ya no la cierra: ✕, Esc, «atrás» o un toque en el fondo.
+    serie.espejo = img;
+    serie.alCambiar = pintarCorte;
+    serie.preparar();
+    ayuda.textContent = tactil
+      ? "Arrastra arriba o abajo para recorrer · pellizca para acercar"
+      : "Rueda o ↑ ↓ para recorrer · Ctrl + rueda acerca · botón derecho: ventana · Esc cierra";
+  } else {
+    ayuda.textContent = tactil
+      ? "Toca o pellizca para acercar · desliza hacia abajo para cerrar"
+      : "Clic o rueda para acercar · arrastra para mover · botón derecho: ventana · Esc cierra";
+  }
+  botonCine.hidden = serie?.serie.tipo !== "cine";
+  etiquetaCorte.hidden = !serie;
+  pintarCorte();
   restablecerVentana();
   alternarVentana(false);
   capa.hidden = false;
@@ -127,6 +156,11 @@ function abrir(origen) {
 
 function cerrar(desdeHistoria = false) {
   capa.hidden = true;
+  if (serie) {
+    serie.espejo = null;
+    serie.alCambiar = null;
+    serie = null;
+  }
   dedos.clear();
   gesto = null;
   frenar();
@@ -267,8 +301,18 @@ function mover(e) {
   gesto.huellas.push({ x: p[0].x, y: p[0].y, t: ahora });
   while (gesto.huellas.length > 2 && ahora - gesto.huellas[0].t > 100) gesto.huellas.shift();
 
-  // Ajustada no hay nada que mover: arrastrar en vertical es para cerrarla, como en la galería del celular.
-  if (!gesto.modo) gesto.modo = s <= 1.001 ? (Math.abs(dy) > Math.abs(dx) ? "cerrar" : "nada") : "mover";
+  // Ajustada no hay nada que mover: arrastrar en vertical es para cerrarla, como en la galería del celular; en una
+  // serie, para recorrerla.
+  if (!gesto.modo) {
+    gesto.modo = s <= 1.001 ? (Math.abs(dy) > Math.abs(dx) ? (serie ? "cortes" : "cerrar") : "nada") : "mover";
+    if (gesto.modo === "cortes") Object.assign(gesto, { corte0: serie.corte, yCorte: p[0].y });
+  }
+  if (gesto.modo === "cortes") {
+    // Unos 60 % del alto de la pantalla recorren la serie entera, sin bajar de 4 px ni pasar de 16 px por corte.
+    const porCorte = Math.min(16, Math.max(4, (innerHeight * 0.6) / serie.serie.cortes));
+    serie.ir(gesto.corte0 + Math.round((p[0].y - gesto.yCorte) / porCorte));
+    return;
+  }
   if (gesto.modo === "ventana") {
     // A la derecha, ventana más ancha (menos contraste); hacia abajo, centro más alto (más oscura), como en Horos.
     // Unos 0,65 grises por píxel en un celular y 0,5 en escritorio: el recorrido entero cabe en un arrastre.
@@ -306,6 +350,7 @@ function subir(e) {
     else devolver();
     return;
   }
+  if (fue.modo === "cortes") return;
   if (fue.modo === "pellizco" || fue.modo === "mover") {
     if (s < 1) ajustar(true);
     else if (fue.modo === "mover") deslizar(v.x, v.y);
@@ -360,9 +405,18 @@ function frenar() {
   inercia = 0;
 }
 
+let ruedaAcumulada = 0;
 function rueda(e) {
   e.preventDefault();
   frenar();
+  if (serie && !e.ctrlKey && !e.metaKey) {
+    // Como en el visor de la figura: un corte por paso del ratón; en un trackpad, uno cada tanto desplazamiento.
+    const d = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1);
+    if (Math.abs(d) >= 50) return serie.paso(Math.sign(d) * Math.max(1, Math.round(Math.abs(d) / 100)));
+    ruedaAcumulada += d;
+    if (Math.abs(ruedaAcumulada) >= 24) { serie.paso(Math.sign(ruedaAcumulada)); ruedaAcumulada = 0; }
+    return;
+  }
   const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
   escalar(s * Math.exp(-delta * 0.0018), { x: e.clientX, y: e.clientY });
 }
@@ -397,6 +451,15 @@ function alternarVentana(activar = !modoVentana) {
   botonVentana.setAttribute("aria-pressed", String(activar));
 }
 
+// ------------------------------------------------------------------ serie
+function pintarCorte() {
+  if (!serie) return;
+  const cine = serie.serie.tipo === "cine";
+  etiquetaCorte.textContent = `${cine ? "Cuadro" : "Corte"} ${serie.corte} de ${serie.serie.cortes}`;
+  botonCine.textContent = serie.reproduciendo ? "❚❚" : "▶";
+  botonCine.setAttribute("aria-label", serie.reproduciendo ? "Pausar el cine" : "Reproducir el cine");
+}
+
 // ------------------------------------------------------------------ teclado
 function tecla(e) {
   if (capa.hidden || e.key === "Tab") return;
@@ -412,8 +475,14 @@ function tecla(e) {
     r: restablecerVentana,
     ArrowLeft: () => { tx += MOVER; aplicar(true); },
     ArrowRight: () => { tx -= MOVER; aplicar(true); },
-    ArrowUp: () => { ty += MOVER; aplicar(true); },
-    ArrowDown: () => { ty -= MOVER; aplicar(true); },
+    ArrowUp: () => (serie ? serie.paso(-1) : (ty += MOVER, aplicar(true))),
+    ArrowDown: () => (serie ? serie.paso(1) : (ty -= MOVER, aplicar(true))),
+    PageUp: () => serie?.paso(-Math.max(1, Math.round(serie.serie.cortes / 10))),
+    PageDown: () => serie?.paso(Math.max(1, Math.round(serie.serie.cortes / 10))),
+    Home: () => serie?.ir(1),
+    End: () => serie?.ir(serie.serie.cortes),
+    // Espacio reproduce o pausa un cine; en lo demás sigue apretando el botón que tenga el foco.
+    ...(serie?.serie.tipo === "cine" ? { " ": () => { serie.alternar(); pintarCorte(); } } : {}),
   };
   const accion = acciones[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (accion && (e.ctrlKey || e.metaKey || e.altKey)) return;

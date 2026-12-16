@@ -571,6 +571,34 @@ JPG, lado mayor ≤ 1600 px, ≤ 250 KB, sin datos de pacientes. v1: solo open a
   enlace e importar, repasar en scroll), corazón en la práctica, portada. La lógica del orden, en Node. **No probado en
   un celular real**: falta ver en iOS y Android el gesto que pasa de la explicación (scroll anidado) al caso siguiente.
   Desplegado el 2026-12-16 con el código de `d5bedd4`; comprobado en la web en línea (carga, figuras de Drive, responder).
+- Series corte a corte y cines (2026-12-16, pedido del autor: «casos scrolleables para todas las modalidades», como en
+  Radiopaedia). Radiopaedia, medido en un caso real: un JPEG por corte (630 px, 30–110 KB), un solo `<img>` que cambia de
+  `src`, las anotaciones como datos y, en el celular, un interruptor «SCROLL». Aquí, lo más corto sobre lo que ya había:
+  - Formato: `serie` en la ficha (`tipo` cortes|cine, `cortes`, `por_bloque`, `columnas`, `lado`, `clave`, `fps`,
+    `bloques`, `bloques_drive`; `schema/paquete.schema.json`). La figura normal de la ficha es el corte clave, así que
+    todo lo que ya mostraba figuras sigue igual. **Bloques de 16 cortes en cuadrícula** (80 cortes = 5 descargas y no
+    80: Drive cortó con 403 las descargas seguidas el 2026-09-30). Validan `tools/validar` (cuenta, clave, fps y, en el
+    repositorio, tamaño de cada bloque; `config.json → serie`) y `validarSerie()` en `app/validacion.js`; `aPaquete` la
+    pasa con `serieParaPaquete()` y publicar (estudio y MCP) no manda a la papelera sus bloques (`bloquesEnDrive()`).
+  - Visor, `app/serie.js`, sin tocar ninguna página: `cargarPaquete` registra las series por la URL del corte clave y
+    `activarSeries()` (desde `activarAmpliacion()`) monta el visor en cada `<img>` que la muestra (práctica, scroll,
+    sala, tablero, Tabú, lectura). Nada baja hasta el primer gesto (el wifi de la sala); después, el bloque del corte
+    clave y los demás del más cercano al más lejano, cortados en un canvas y mostrados como `blob:` en el mismo `<img>`
+    (Drive sirve las figuras con CORS: comprobado en producción). Como mucho 4 series en memoria. Barra a la derecha de
+    la figura (fuera de ella si hay lugar; 44 px en pantallas táctiles), rueda, «n/N» y ▶ para el cine (no arranca
+    solo). Sin interruptor «SCROLL»: el dedo recorre solo sobre la barra, así el scroll infinito sigue pasando de caso;
+    con la rueda, en el primer o el último corte y tras una pausa sigue la página, y un giro que ya movió la página no
+    recorre la serie del caso que llega. Sin controles en miniaturas de menos de 120 px. Ampliada (`app/ampliar.js`):
+    arrastrar arriba y abajo recorre, la rueda recorre y Ctrl + rueda acerca, flechas, Espacio para el cine.
+  - Armado: herramienta MCP `serie_armar` y `tools/mcp/imagen.swift serie` (carpeta de imágenes en orden natural o
+    video con AVFoundation; rango, paso, lado 512 múltiplo de 16, gris automático, bloques ≤ 1,2 MB, figura fija ≤ 250 KB,
+    hoja de contactos y OCR de Vision por corte, que cuenta solo líneas con dos letras o cifras: en el fantoma, «•» y
+    «*» eran falsas alarmas). Simula por defecto; de verdad sube los bloques a la carpeta del tema en el Drive de quien
+    está conectado. Un rango o un paso marcan `recortada` (las ND no lo admiten). El estudio web no arma series: muestra
+    el corte clave y conserva la serie al editar la ficha.
+  Probado en el navegador con un fantoma sintético de 60 cortes y un cine sacado de un MP4 (tema local, no publicado):
+  práctica, scroll infinito (375 × 812 y 1280 × 800), tablero (revisión y partida) y ampliada. **No probado** en un
+  celular real, contra figuras de Drive en producción ni con una serie real: falta la primera, con su fuente y licencia.
 - Manual de uso por papel: `manual.html`, en línea. Camino con Git (alternativo):
   `tools/aprobar <carpeta> --revisor <usuario> --todos|--casos a,b [--estado publicado]`.
 - `referencia/` y `PROMPT_INICIO.md` están en `.gitignore`: solo locales (el respaldo del piloto tiene recortes ND).

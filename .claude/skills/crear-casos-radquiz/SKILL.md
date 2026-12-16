@@ -11,6 +11,9 @@ description: Arma o corrige un paquete de casos de RadQuiz (temas/<segmento>/<te
    Nunca usar StatDx, RadPrimer, IMAIOS ni material con copyright.
 3. Armar el catálogo de imágenes: una ficha por figura, con la leyenda textual en el idioma de la fuente. Lo que la
    leyenda no dice va en `null`; las dudas, en `notas`. Figuras ND: no recortar ni anotar.
+   Si la fuente trae una serie (TC, RM) o un video (ecografía, angiografía), la figura puede ser una serie o un cine:
+   la arma `serie_armar` del servidor MCP desde las imágenes exportadas o el video (sección 7 de la guía y «Series» en
+   README.md). Nunca del PACS.
 4. Escribir los casos en estado `borrador`, cada uno con `evidencia` textual. Sin datos clínicos que no estén en la
    leyenda. Opciones homogéneas: la correcta no debe ser la más larga.
    Cada caso con su `clasificacion`: una o más parejas segmento → área de `app/areas.js`, la principal primero

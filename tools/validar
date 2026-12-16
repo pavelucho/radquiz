@@ -450,6 +450,8 @@ def validar_imagenes(carpeta, imagenes, fuentes, usadas, rep):
                     rep.aviso(iid, "%s trae metadatos EXIF/XMP: quitarlos antes de publicar" % archivo)
             if peso_kb > limite_kb:
                 rep.error(iid, "%s pesa %.0f KB; máximo %d KB" % (archivo, peso_kb, limite_kb))
+        if isinstance(img.get("serie"), dict):
+            archivos_catalogo.update(validar_serie(carpeta_img, iid, img["serie"], rep))
         faltan = pendientes_imagen(img)
         if faltan:
             rep.aviso(iid, "ficha técnica pendiente: " + ", ".join(faltan))
@@ -462,6 +464,67 @@ def validar_imagenes(carpeta, imagenes, fuentes, usadas, rep):
         for ruta in sorted(carpeta_img.iterdir()):
             if ruta.is_file() and not ruta.name.startswith(".") and ruta.name not in archivos_catalogo:
                 rep.aviso("img/", "%s no está en el catálogo de imágenes" % ruta.name)
+
+
+def cortes_del_bloque(serie, i):
+    """Cuántos cortes trae el bloque i (desde 0): todos traen «por_bloque» menos, quizás, el último."""
+    return max(0, min(serie["por_bloque"], serie["cortes"] - i * serie["por_bloque"]))
+
+
+def validar_serie(carpeta_img, iid, serie, rep):
+    """Una serie (corte a corte o cine): que las cuentas cuadren y que cada bloque sea la cuadrícula que dice la ficha.
+
+    Devuelve los archivos de los bloques, para que no salgan como «no está en el catálogo». Las mismas reglas que
+    validarImagen() en app/validacion.js. El esquema ya comprobó tipos y rangos; aquí, lo que relaciona un campo
+    con otro.
+    """
+    bloques = serie.get("bloques") or []
+    try:
+        cortes, por_bloque, columnas = int(serie["cortes"]), int(serie["por_bloque"]), int(serie["columnas"])
+        ancho, alto = serie["lado"]
+    except (KeyError, TypeError, ValueError):
+        return bloques  # el esquema ya dio el error
+    esperados = -(-cortes // por_bloque)
+    if len(bloques) != esperados:
+        rep.error(iid, "la serie tiene %d cortes en bloques de %d: van %d bloques y la ficha nombra %d"
+                  % (cortes, por_bloque, esperados, len(bloques)))
+    if columnas > por_bloque:
+        rep.error(iid, "la serie tiene más columnas (%d) que cortes por bloque (%d)" % (columnas, por_bloque))
+    if not 1 <= serie.get("clave", 0) <= cortes:
+        rep.error(iid, "el corte clave (%s) está fuera de la serie (1 a %d)" % (serie.get("clave"), cortes))
+    if serie.get("tipo") == "cine" and not serie.get("fps"):
+        rep.error(iid, "un cine necesita «fps» (cuadros por segundo)")
+    if serie.get("tipo") != "cine" and serie.get("fps"):
+        rep.aviso(iid, "«fps» solo se usa en un cine; esta serie se recorre a mano")
+    drive = serie.get("bloques_drive")
+    if drive and len(drive) != len(bloques):
+        rep.error(iid, "la serie nombra %d bloques y %d ids de Drive" % (len(bloques), len(drive)))
+    if len(set(bloques)) != len(bloques):
+        rep.error(iid, "la serie repite un archivo de bloque")
+    limite_kb = CONFIG["serie"]["peso_bloque_max_kb"]
+    limite_px = CONFIG["serie"]["lado_bloque_max_px"]
+    for i, archivo in enumerate(bloques):
+        ruta = carpeta_img / archivo
+        if not ruta.is_file():
+            if not drive:
+                rep.error(iid, "no existe img/%s (bloque %d de la serie)" % (archivo, i + 1))
+            continue  # con bloques_drive, el bloque está en el Drive de quien publicó
+        info = leer_jpeg(ruta)
+        if info is None:
+            rep.error(iid, "img/%s no es un JPEG válido" % archivo)
+            continue
+        n = cortes_del_bloque(serie, i)
+        filas = -(-n // columnas) if n else 0
+        esperado = (min(n, columnas) * ancho, filas * alto)
+        if (info[0], info[1]) != esperado:
+            rep.error(iid, "img/%s mide %d×%d px; con %d cortes de %d×%d en %d columnas debería medir %d×%d"
+                      % (archivo, info[0], info[1], n, ancho, alto, columnas, esperado[0], esperado[1]))
+        if max(info[0], info[1]) > limite_px:
+            rep.error(iid, "img/%s pasa de %d px de lado: menos cortes por bloque o cortes más chicos" % (archivo, limite_px))
+        peso_kb = ruta.stat().st_size / 1024
+        if peso_kb > limite_kb:
+            rep.error(iid, "img/%s pesa %.0f KB; un bloque puede pesar hasta %d KB" % (archivo, peso_kb, limite_kb))
+    return bloques
 
 
 def validar_caso(caso, paquete_id, imagenes, fuentes, ids_globales, rep):

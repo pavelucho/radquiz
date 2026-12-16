@@ -15,7 +15,7 @@ import { AREAS } from "./areas.js";
 import {
   LICENCIAS, TIPOS_FUENTE, MODALIDADES, lista, slug, idImagen, validarTema, validarCaso, validarLectura, casosOrdenados,
   lecturasOrdenadas, imagenesOrdenadas, estadoVerificacion, aPaquete, entradaIndice, clasificacionDe, nombreClasificacion,
-  normalizarClasificacion, normalizarDificultad, pareceRequerirOpciones, TIPOS_PREGUNTA,
+  normalizarClasificacion, normalizarDificultad, pareceRequerirOpciones, TIPOS_PREGUNTA, bloquesEnDrive,
 } from "./validacion.js";
 import {
   instruccionesIA, instruccionesCorreccion, instruccionesPaquete, instruccionesContinuar, leerRespuestaIA, planDeCarga,
@@ -264,7 +264,8 @@ async function subirAlDrive(t, ids, token, avance) {
   for (const [id, ficha] of Object.entries(t.imagenes)) {
     if (ficha.drive && !drive[id]) sobrantes[`estudio/${t.id}/imagenes/${id}/drive`] = null;
   }
-  const vigentes = new Set(Object.values(drive));
+  // Los bloques de las series se subieron al armarlas (serie_armar): también son del tema.
+  const vigentes = new Set([...Object.values(drive), ...bloquesEnDrive(t, ids)]);
   for (const archivo of await archivosDeCarpeta(token, carpeta)) {
     if (!vigentes.has(archivo.id)) await aLaPapelera(token, archivo.id).catch(() => {});
   }

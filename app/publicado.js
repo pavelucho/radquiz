@@ -14,6 +14,7 @@
 import { cargarJSON } from "./comun.js";
 import { firebaseConfig } from "./firebase-config.js";
 import { urlDrive, activarRespaldoDrive } from "./drive.js";
+import { registrarSeries } from "./serie.js";
 
 const BASE = firebaseConfig.databaseURL;
 const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -200,7 +201,9 @@ export async function cargarPaquete(ruta, { ocultos = false } = {}) {
     // El tema puede ser tan nuevo que el sitio todavía no lo tiene: se intenta con el estudio.
   }
   const vivo = await temaEnVivo(ruta, delSitio?.paquete?.version, ocultos);
-  if (vivo) return vivo;
-  if (delSitio) return delSitio;
-  throw new Error("No se pudo cargar el tema");
+  const tema = vivo || delSitio;
+  if (!tema) throw new Error("No se pudo cargar el tema");
+  // Las figuras con serie quedan anotadas por su src: app/serie.js las encuentra cuando la página las pinta.
+  registrarSeries(tema.paquete, tema.imagen, carpeta);
+  return tema;
 }

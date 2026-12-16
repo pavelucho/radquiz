@@ -29,6 +29,7 @@ import { firebaseConfig } from "../../app/firebase-config.js";
 import {
   validarTema, validarFuente, aPaquete, casosOrdenados, imagenesOrdenadas, lecturasOrdenadas, lista, LICENCIAS, TIPOS_FUENTE,
   normalizarDificultad, normalizarClasificacion, clasificacionDe, nombreClasificacion, deLectura, dePaquete, entradaIndice, slug,
+  bloquesEnDrive,
 } from "../../app/validacion.js";
 import { leerRespuestaIA, planDeCarga } from "../../app/instrucciones-ia.js";
 import {
@@ -1091,6 +1092,102 @@ herramienta("imagen_reemplazar",
     });
   });
 
+herramienta("serie_armar",
+  "Convierte una figura del tema en una SERIE que se recorre corte a corte (TC, RM, PET…) o en un CINE que se reproduce (ecografía, angiografía, fluoroscopía, RM cine), como en Radiopaedia. El origen es una carpeta local de imágenes numeradas en orden (JPG, PNG, TIFF…; por ejemplo exportadas de Horos con la ventana ya puesta, nunca DICOM con datos del paciente) o un video (MP4, MOV) para un cine. Arma bloques de 16 cortes, la figura fija (el corte clave, lo que se ve mientras carga y en las miniaturas) y una hoja de contactos, y lee con Vision el texto de cada corte para avisar si hay nombres, fechas o números quemados en la imagen. Por defecto simula: devuelve la hoja de contactos, la figura fija y lo que haría. Con simular=false sube los bloques al Drive de quien está conectado (la carpeta del tema; antes, «sesion_iniciar» con el permiso de Drive), guarda la figura fija y la ficha en el estudio y manda a la papelera los bloques de una serie anterior de esa figura. Si la figura no existe la crea (hace falta «figura»). Elegir un rango o saltear cortes la marca como «recortada»: con una licencia ND el validador no lo deja. Después hay que publicar.",
+  {
+    tema: TEMA,
+    imagen: { type: "string", description: "Id de la figura en el tema (minúsculas y guiones). Si no existe, se crea." },
+    origen: { type: "string", description: "Ruta absoluta de la carpeta de imágenes o del video." },
+    tipo: { type: "string", enum: ["cortes", "cine"], description: "cortes (por defecto): se recorre a mano. cine: se reproduce en bucle." },
+    figura: { type: "string", description: "Cómo la nombra la fuente («Serie axial T2», «Video 1»). Obligatorio si la figura es nueva." },
+    leyenda_original: { type: "string", description: "Leyenda tal cual en la fuente (figura nueva)." },
+    modalidad: { type: "string", description: "TC, RM, US… (figura nueva)." },
+    plano: { type: "string" },
+    secuencia: { type: "string" },
+    desde: { type: "integer", minimum: 1, description: "Primer cuadro del origen que entra (1 = el primero)." },
+    hasta: { type: "integer", minimum: 1, description: "Último cuadro que entra." },
+    paso: { type: "integer", minimum: 1, description: "Tomar uno de cada «paso» cuadros (2 = la mitad)." },
+    clave: { type: "integer", minimum: 1, description: "Número, dentro de la serie ya elegida, del corte clave. Por defecto, el del medio." },
+    lado: { type: "integer", minimum: 128, maximum: 1024, description: "Lado mayor de cada corte en px (512 por defecto)." },
+    fps: { type: "number", minimum: 1, maximum: 60, description: "Cine: cuadros por segundo (de un video, el suyo hasta 30; de una carpeta, 15)." },
+    simular: SIMULAR,
+  },
+  ["tema", "imagen", "origen"],
+  async ({ tema, imagen, origen, tipo = "cortes", figura, leyenda_original, modalidad, plano, secuencia, desde, hasta, paso, clave, lado, fps, simular = true }) => {
+    const p = await miPerfil();
+    const t = await leerTema(tema);
+    exigirMio(t);
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(imagen || "")) throw new Error(`Id de figura inválido: «${imagen}» (solo minúsculas, números y guiones).`);
+    const previa = t.imagenes[imagen];
+    if (!previa && !figura) throw new Error(`La figura «${imagen}» no existe: pasa «figura» (cómo la nombra la fuente) para crearla.`);
+    const opciones = Object.fromEntries(Object.entries({ lado, desde, hasta, paso, clave, por_bloque: 16, columnas: 4,
+      fps: tipo === "cine" ? fps : undefined }).filter(([, v]) => v !== undefined));
+    return conTemporal(async (dir) => {
+      // Con muchos cortes, Vision y los bloques tardan: hasta 10 minutos.
+      const { stdout } = await ejecutar(await rutaAyudante(), ["serie", resolve(origen), dir, imagen, JSON.stringify(opciones)],
+        { maxBuffer: 20 * 1024 * 1024, timeout: 600_000 });
+      const r = JSON.parse(stdout);
+      const recortada = r.origen.desde > 1 || r.origen.hasta < r.origen.cuadros || r.origen.paso > 1;
+      const hoja = new Uint8Array(await readFile(join(dir, "contactos.jpg")));
+      const fija = new Uint8Array(await readFile(join(dir, `${imagen}.jpg`)));
+      if (fija.length > LIMITE_FIGURA) throw new Error("La figura fija quedó por encima de 250 KB.");
+      const peso = r.bloques.reduce((n, b) => n + b.bytes, 0);
+      const informe = [
+        `${simular ? "SIMULACIÓN (no se guardó nada)." : "Guardada en el estudio. Falta publicar."}`,
+        `${tipo === "cine" ? "Cine" : "Serie"} de ${r.cortes} ${tipo === "cine" ? "cuadros" : "cortes"} de ${r.lado[0]}×${r.lado[1]} px${r.gris ? ", en gris" : ""}`
+          + ` (del origen: ${r.origen.cuadros} cuadros; entran del ${r.origen.desde} al ${r.origen.hasta}, uno de cada ${r.origen.paso}).`,
+        `${r.bloques.length} bloques, ${Math.round(peso / 1024)} KB en total (${r.bloques.map((b) => Math.round(b.bytes / 1024)).join(" + ")} KB). Corte clave: ${r.clave}.`,
+        ...(tipo === "cine" ? [`Se reproduce a ${r.fps || fps || 15} cuadros por segundo.`] : []),
+        ...(recortada ? ["Queda marcada como «recortada» (se eligió un rango o se saltearon cuadros)."] : []),
+        r.texto.length
+          ? `⚠ Vision leyó texto en ${r.texto.length} corte(s): ${r.texto.slice(0, 8).map((x) => `${x.corte}: «${x.lineas.join(" · ").slice(0, 80)}»`).join("; ")}${r.texto.length > 8 ? "…" : ""}. Si es un nombre, una fecha o un número de historia, NO se publica: tápalo en el origen o exporta sin anotaciones.`
+          : "Vision no leyó texto en ningún corte.",
+        "La hoja de contactos va primero (los cortes en orden, de izquierda a derecha y de arriba abajo); después, la figura fija.",
+      ];
+      if (simular) return [{ type: "text", text: informe.join("\n") }, contenidoImagen(hoja), contenidoImagen(fija)];
+
+      // Los bloques van al Drive de quien está conectado, a la carpeta del tema (la misma que usa publicar).
+      const tokenD = tokenDrive();
+      const anterior = ID_DRIVE.test(t.meta.drive_carpeta || "") && t.meta.drive_uid === sesion.uid ? t.meta.drive_carpeta : "";
+      const carpeta = await carpetaDelTema(tokenD, { anterior, nombre: `RadQuiz · ${t.meta.titulo}` });
+      const cambios = {};
+      if (carpeta !== anterior) {
+        Object.assign(cambios, { [`estudio/${tema}/meta/drive_carpeta`]: carpeta, [`estudio/${tema}/meta/drive_uid`]: sesion.uid, [`estudio/${tema}/meta/drive_nombre`]: p.nombre });
+      }
+      const nombre = figura || previa?.figura || imagen;
+      const ids = [];
+      for (const [i, b] of r.bloques.entries()) {
+        const bytes = new Uint8Array(await readFile(join(dir, b.archivo)));
+        ids.push(await subirFigura(tokenD, { carpeta, nombre: b.archivo, bytes, descripcion: `${nombre} · bloque ${i + 1} de ${r.bloques.length} · ${t.meta.titulo}` }));
+      }
+      const serie = {
+        tipo, cortes: r.cortes, por_bloque: r.por_bloque, columnas: r.columnas, lado: r.lado, clave: r.clave,
+        ...(tipo === "cine" ? { fps: r.fps || fps || 15 } : {}), bloques_drive: ids, carpeta,
+      };
+      const modificaciones = [...new Set([...lista(previa?.modificaciones), "redimensionada", "comprimida", ...(recortada ? ["recortada"] : [])])];
+      cambios[`estudio_img/${tema}/${imagen}`] = aDataURL(fija);
+      if (previa) {
+        cambios[`estudio/${tema}/imagenes/${imagen}/serie`] = serie;
+        cambios[`estudio/${tema}/imagenes/${imagen}/modificaciones`] = modificaciones;
+        if (figura) cambios[`estudio/${tema}/imagenes/${imagen}/figura`] = figura;
+      } else {
+        cambios[`estudio/${tema}/imagenes/${imagen}`] = {
+          archivo: `${imagen}.jpg`, figura, leyenda_original: leyenda_original || "", modalidad: modalidad || "",
+          paneles: [{ id: "único", plano: plano || "", secuencia: secuencia || "", condicion: "" }], marcas: [],
+          modificaciones, orden: Object.keys(t.imagenes).length + 1, serie,
+        };
+      }
+      await actualizar(cambios);
+      // Los bloques de una serie anterior de esta figura ya no sirven.
+      let papelera = 0;
+      for (const id of lista(previa?.serie?.bloques_drive)) {
+        if (!ids.includes(id)) { await aLaPapelera(tokenD, id).catch(() => {}); papelera += 1; }
+      }
+      if (papelera) informe.push(`${papelera} bloque(s) de la serie anterior, a la papelera de tu Drive.`);
+      return [{ type: "text", text: informe.join("\n") }, contenidoImagen(hoja)];
+    });
+  });
+
 herramienta("tema_importar",
   "Crea un cuestionario nuevo en el estudio desde una carpeta local con la forma de temas/ (paquete.json, fuentes.json, img/), como «Subir un .zip» del estudio web: casos, lecturas, fichas y figuras, a nombre de quien está conectado y en preparación (borrador). Las figuras quedan en JPEG, lado mayor ≤ 1600 px y ≤ 250 KB (las que ya cumplen pasan tal cual). Por defecto solo simula: dice qué crearía (id, título, casos, lecturas y figuras, problemas del validador, peso) sin escribir. Con simular=false escribe por tandas; nunca sobrescribe un tema que ya existe, pero si una importación de la misma carpeta se cortó a mitad, volver a llamarla con el mismo id sigue donde quedó.",
   {
@@ -1244,7 +1341,8 @@ herramienta("tema_publicar",
       for (const [id, ficha] of Object.entries(t.imagenes)) {
         if (ficha.drive && !ids[id]) cambiosDrive[`estudio/${tema}/imagenes/${id}/drive`] = null;
       }
-      const vigentes = new Set(Object.values(ids));
+      // Los bloques de las series se subieron al armarlas (serie_armar): también son del tema.
+      const vigentes = new Set([...Object.values(ids), ...bloquesEnDrive(t, imagenesUsadas)]);
       for (const archivo of await archivosDeCarpeta(tokenD, carpeta)) {
         if (!vigentes.has(archivo.id)) { await aLaPapelera(tokenD, archivo.id).catch(() => {}); papelera += 1; }
       }

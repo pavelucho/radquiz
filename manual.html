@@ -39,6 +39,7 @@ try{var r=document.documentElement,m=localStorage.getItem("radquiz.movimiento");
         <li><a href="#puntos">Cómo se cuentan los puntos</a></li>
         <li><a href="#practicar">Practicar por tu cuenta</a></li>
         <li><a href="#scroll">Scroll infinito y favoritos</a></li>
+        <li><a href="#series">Series y cines</a></li>
         <li><a href="#leer">Leer casos enteros</a></li>
         <li><a href="#buscar">Buscar y armar un cuestionario</a></li></ul></div>
       <div><p class="tema">Presentadores</p><ul>
@@ -55,6 +56,7 @@ try{var r=document.documentElement,m=localStorage.getItem("radquiz.movimiento");
         <li><a href="#zip">Subir un .zip ya hecho</a></li>
         <li><a href="#fuente">1. La fuente</a></li>
         <li><a href="#imagenes">2. Las imágenes</a></li>
+        <li><a href="#series-autor">Series y cines</a></li>
         <li><a href="#generar">3. Los casos, con tu IA</a></li>
         <li><a href="#enviar">4. Publicar</a></li>
         <li><a href="#oculto">Publicar oculto</a></li>
@@ -173,6 +175,24 @@ try{var r=document.documentElement,m=localStorage.getItem("radquiz.movimiento");
         Para llevarlos a otro, en Tus favoritos toca <b>Pasar a otro aparato</b>: te da un enlace (y un QR, si son pocos)
         que, abierto en el otro aparato, los agrega a los que tenga. <b>Empezar de nuevo</b>, en los ajustes, olvida qué
         viste en esta sesión del scroll, no tu avance ni tus favoritos.</p>
+      <h3 id="series">Casos que se recorren: series y cines</h3>
+      <p>Algunas figuras no son una sola imagen: son una <b>serie</b> de TC o RM que se recorre corte a corte, como en la
+        estación de trabajo, o un <b>cine</b> (ecografía, angiografía, fluoroscopía) que se reproduce. Se reconocen por la
+        barra a la derecha de la figura y el contador de arriba, <b>31/60</b>: el corte que ves de todos los que tiene.</p>
+      <ol class="pasos">
+        <li><b>En el celular</b>, arrastra el dedo por la barra de la derecha. Arrastrar el resto de la figura sigue
+          moviendo la página (o el scroll infinito), como siempre.</li>
+        <li><b>En la computadora</b>, gira la rueda del ratón sobre la figura, o arrastra la barra. Con el foco en la barra,
+          <kbd>↑</kbd> <kbd>↓</kbd> van de a un corte, <kbd>RePág</kbd> <kbd>AvPág</kbd> de a diez e <kbd>Inicio</kbd>
+          <kbd>Fin</kbd> al primero y al último. En el primer o el último corte, la rueda vuelve a mover la página.</li>
+        <li><b>Ampliada</b> (toca la figura) es como en la estación: arrastra arriba y abajo para recorrer, la rueda recorre
+          y <kbd>Ctrl</kbd> + rueda acerca, las flechas recorren y ventana/nivel funciona igual.</li>
+        <li>El <b>cine</b> tiene un botón ▶ abajo a la izquierda (o <kbd>Espacio</kbd> ampliado). Nunca arranca solo.</li>
+      </ol>
+      <p class="caja">La serie baja <b>recién cuando la tocas</b>: mientras tanto es una figura fija (el corte que eligió
+        quien la armó), así que no gasta datos ni el wifi de la sala. El contador se ve más tenue mientras baja el tramo
+        de cortes que estás mirando. Buscar el hallazgo es parte de la pregunta: el corte que aparece primero no tiene por
+        qué mostrarlo.</p>
       <h3 id="leer">Leer casos enteros, como en un libro de casos</h3>
       <ol class="pasos">
         <li>Los temas con <b>lecturas</b> tienen el botón <b>Leer</b> (o <b>Leer casos abiertos</b> si además tienen
@@ -505,6 +525,26 @@ try{var r=document.documentElement,m=localStorage.getItem("radquiz.movimiento");
       </ol>
       <p class="caja">Sube la figura <b>completa</b>, tal como sale en la fuente. No la recortes ni le dibujes flechas:
         muchas licencias lo prohíben.</p>
+
+      <h3 id="series-autor">Series y cines</h3>
+      <p>Una figura puede ser una serie de TC o RM que se recorre corte a corte, o un cine de ecografía, angiografía o
+        fluoroscopía. Por ahora se arman con Claude (la herramienta <code>serie_armar</code>), no desde el estudio web:</p>
+      <ol class="pasos">
+        <li>Consigue la serie de una fuente que lo permita: colecciones de TCIA (cada una dice su licencia), casos de
+          Radiopaedia (CC BY-NC-SA: nombrar al autor y enlazar el caso) o videos de artículos CC BY. <b>Nunca del PACS
+          del hospital.</b></li>
+        <li>Expórtala como imágenes numeradas (JPG o PNG, una por corte, con la ventana ya puesta y sin anotaciones) o
+          como video (MP4 o MOV) si es un cine. Que no lleve nombres, fechas ni números de historia: la herramienta lee el
+          texto de cada corte y avisa, pero quien publica es responsable.</li>
+        <li>Pídele a Claude que la arme para tu cuestionario: primero muestra una <b>hoja de contactos</b> con todos los
+          cortes y lo que leyó en ellos, y solo guarda cuando le dices que sí. Elige el <b>corte clave</b>: es la figura fija
+          que se ve antes de tocar la serie y en las miniaturas.</li>
+        <li>Los cortes se guardan en bloques en tu Google Drive, en la carpeta del cuestionario, como el resto de tus
+          figuras. Después se publica como siempre.</li>
+      </ol>
+      <p class="caja">Quedarte con un tramo de la serie o tomar uno de cada dos cortes cuenta como <b>recortar</b>: con una
+        licencia «sin obras derivadas» (ND) no se puede, y el validador no deja publicarla. En la pregunta, di dónde mirar
+        («recorra la serie axial»), no en qué corte está el hallazgo.</p>
 
       <h3 id="generar">Paso 3: los casos, con la IA que uses</h3>
       <p>Sirve cualquiera: ChatGPT, Gemini, Copilot, Claude, DeepSeek, la que tengas. El estudio no se conecta a ninguna:

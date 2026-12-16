@@ -1990,6 +1990,43 @@ a.atajo:hover { color: var(--tinta); border-color: var(--linea-3); }
 /* la práctica: el corazón en la fila del número del caso */
 .qhead button.corazon { margin: -8px 0 -8px -4px; }
 
+/* ------------------------------------------------------------------ series (app/serie.js)
+   Una figura que es una serie lleva al lado, en la misma caja, una barra de cortes pegada a su borde derecho (como
+   la de un PACS), el número de corte arriba y, si es un cine, ▶ abajo. Van encima de la figura y no ocupan lugar:
+   ninguna página cambia su diseño. La barra es el blanco del dedo (44 px en pantallas táctiles); se ve solo una
+   línea fina con el cursor amarillo, para no tapar la imagen. */
+.serie-barra {
+  position: absolute; z-index: 2; width: 26px; display: flex; justify-content: center; padding: 10px 0;
+  cursor: ns-resize; touch-action: none; user-select: none; -webkit-user-select: none; outline: none;
+}
+.serie-riel { position: relative; width: 4px; height: 100%; border-radius: 2px; background: rgba(244, 240, 231, .22); }
+.serie-cursor {
+  position: absolute; left: 50%; top: calc(var(--pos, 0) * 100%); width: 12px; height: 22px; transform: translate(-50%, -50%);
+  border-radius: 6px; background: var(--marca); box-shadow: 0 0 0 2px rgba(6, 6, 5, .7);
+}
+.serie-barra:hover .serie-riel, .serie-barra.activa .serie-riel { background: rgba(244, 240, 231, .38); }
+.serie-barra:focus-visible .serie-cursor { box-shadow: 0 0 0 2px var(--fondo-hondo), 0 0 0 4px var(--marca); }
+.serie-num {
+  position: absolute; z-index: 2; padding: 3px 7px; border-radius: 6px; pointer-events: none;
+  font: 500 var(--t-xs)/1.2 var(--mono); color: var(--tinta); background: rgba(6, 6, 5, .72); font-variant-numeric: tabular-nums;
+}
+.serie-num.cargando { color: var(--mute); }
+.serie-play {
+  position: absolute; z-index: 2; min-width: 40px; min-height: 40px; padding: 0 10px; border-radius: 10px;
+  font-size: var(--t-m); color: var(--tinta); background: rgba(6, 6, 5, .72); border: 1px solid var(--linea-2);
+}
+img.con-serie { cursor: zoom-in; }
+.ampliar-corte {
+  position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 1; margin: 0;
+  padding: 5px 12px; border-radius: 10px; pointer-events: none;
+  font: 500 var(--t-s)/1.2 var(--mono); color: var(--tinta); background: rgba(23, 22, 20, .85); font-variant-numeric: tabular-nums;
+}
+@media (pointer: coarse) {
+  .serie-barra { width: 44px; }
+  .serie-cursor { width: 14px; height: 26px; }
+  .serie-play { min-width: 48px; min-height: 48px; }
+}
+
 /* ------------------------------------------------------------------ transiciones
    Entre páginas lo hace el navegador (View Transitions entre documentos: Chrome y Edge 126+, Safari 18.2+; donde no
    existe, como el Chrome 109 de Windows 7 o Firefox, la página nueva entra con la misma animación en CSS: ver

@@ -110,7 +110,7 @@ figuras, `tools/mcp/imagen.swift` (OCR de Vision y CoreGraphics de macOS), que s
 - **Usa la lógica de la app**, no una copia: `app/validacion.js` (validar, `aPaquete`), `app/instrucciones-ia.js`
   (correcciones con `leerRespuestaIA` y `planDeCarga`) y `app/drive.js` (subir figuras). El texto de la declaración
   se lee de `app/estudio.js`.
-- **Lo que escribe simula por defecto** (`tema_importar`, `casos_corregir`, `lecturas_corregir`, `casos_dificultad`, `casos_clasificar`, `fuente_guardar`, `tema_titulo`, `imagen_tapar`, `imagen_reemplazar`):
+- **Lo que escribe simula por defecto** (`tema_importar`, `casos_corregir`, `lecturas_corregir`, `casos_dificultad`, `casos_clasificar`, `fuente_guardar`, `tema_titulo`, `imagen_tapar`, `imagen_reemplazar`, `serie_armar`):
   muestra qué cambia —y la figura resultante— antes de guardar con `simular: false`.
 - **Publicar exige la declaración de la persona.** `tema_publicar` con `declaracion_aceptada: false` devuelve el texto;
   solo pasa en `true` si la persona la acepta en el chat. No publica con errores del validador.
@@ -119,8 +119,8 @@ figuras, `tools/mcp/imagen.swift` (OCR de Vision y CoreGraphics de macOS), que s
 
 Herramientas: `sesion_iniciar`, `sesion_estado`, `temas_listar`, `tema_leer`, `tema_importar`, `casos_leer`, `lecturas_leer`,
 `tema_validar`, `casos_corregir`, `lecturas_corregir`, `casos_dificultad`, `casos_clasificar`, `fuente_guardar`, `tema_titulo`,
-`imagen_ver`, `imagenes_buscar_texto`, `imagen_tapar`, `imagen_reemplazar`, `tema_publicar`, `publicacion_comprobar`,
-`tablero_casos`, `tablero_guardar` y `tableros_listar`. Para armar un tablero con IA: `tablero_casos` da los casos candidatos (por segmento, área, texto o
+`imagen_ver`, `imagenes_buscar_texto`, `imagen_tapar`, `imagen_reemplazar`, `serie_armar`, `tema_publicar`, `publicacion_comprobar`,
+`tablero_casos`, `tablero_guardar` y `tableros_listar`. `serie_armar` convierte una figura en una serie corte a corte o un cine (ver «Series» abajo). Para armar un tablero con IA: `tablero_casos` da los casos candidatos (por segmento, área, texto o
 temas), las reglas y el formato; la IA arma el JSON y `tablero_guardar` lo comprueba contra lo publicado (simula por
 defecto), lo guarda en `tableros/` para el grupo y devuelve un enlace que lo abre. `casos_leer` devuelve los casos en el mismo formato que
 recibe `casos_corregir`, así que una corrección es leer, editar y devolver. `casos_dificultad` pone el nivel, su motivo
@@ -452,3 +452,35 @@ Luego abrir `http://localhost:8000`. Para ver los borradores, como en la revisi�
 
 Cada imagen conserva la licencia de su fuente, indicada en `fuentes.json` y en el crédito que muestra la app. Las
 figuras con licencia ND no se recortan ni se anotan. La licencia del código y la de los textos propios aún no se decide.
+
+## Series corte a corte y cines
+
+Una figura puede ser una **serie** (TC, RM: se recorre corte a corte) o un **cine** (ecografía, angiografía,
+fluoroscopía: se reproduce), como los casos de Radiopaedia. La ficha lleva `serie` (`schema/paquete.schema.json`):
+`tipo` (`cortes` o `cine`), `cortes`, `por_bloque`, `columnas`, `lado` (ancho y alto de cada corte), `clave` (el corte
+que es la figura normal de la ficha), `fps` (cine) y los bloques: `bloques` (nombres de archivo) y `bloques_drive`
+(ids en el Drive de quien publica). Cada bloque es un JPEG con hasta 16 cortes en cuadrícula: 80 cortes son 5
+descargas y no 80 (Drive corta con un 403 a quien pide muchas figuras seguidas).
+
+- **Toda página que muestra la figura la muestra como serie sin cambiar nada**: `cargarPaquete` registra las series
+  (`registrarSeries()` en `app/serie.js`) y `activarSeries()`, que llama `activarAmpliacion()`, monta el visor sobre el
+  mismo `<img>` del corte clave. Mientras nadie la toca es una figura fija y no baja nada más (en la sala, el wifi del
+  hospital). Al primer gesto baja el bloque del corte clave y después los demás, del más cercano al más lejano; los
+  cortes se cortan en un canvas (Drive sirve las figuras con CORS) y se muestran como `blob:` en el mismo `<img>`.
+  Como mucho 4 series en memoria.
+- **Controles**: una barra a la derecha de la figura (arrastrarla, o ↑ ↓ RePág AvPág Inicio Fin con el foco), la rueda
+  del ratón sobre la figura y «n/N» arriba; el cine tiene ▶ y nunca arranca solo. Ampliada (`app/ampliar.js`):
+  arrastrar arriba y abajo recorre (con la figura ajustada), la rueda recorre y Ctrl + rueda acerca, las flechas
+  recorren, Espacio reproduce el cine. En miniaturas de menos de 120 px no hay controles.
+- **Se arman** con `serie_armar` (MCP) y `tools/mcp/imagen.swift serie`: una carpeta de imágenes numeradas (orden
+  natural) o un video. Saca un rango (`desde`, `hasta`, `paso`), ajusta cada corte a un tamaño común múltiplo de 16
+  (512 px de lado mayor por defecto), detecta si es gris, arma los bloques (≤ 1,2 MB), la figura fija (≤ 1600 px y
+  250 KB), una hoja de contactos y lee con Vision el texto de cada corte para avisar de nombres o números de historia
+  quemados. Simula por defecto; de verdad sube los bloques a la carpeta del tema en el Drive de quien está conectado y
+  guarda la ficha en el estudio. Elegir un rango o saltear cuadros la marca `recortada`, que una licencia ND no admite.
+- **Validación**: `tools/validar` y `app/validacion.js` comprueban la cuenta de bloques, el corte clave, `fps` del cine
+  y, en el repositorio, que cada bloque exista y mida lo que dice la ficha. Publicar (estudio y MCP) no manda a la
+  papelera los bloques de una serie en uso (`bloquesEnDrive()`).
+- **Fuentes**: nunca el PACS (v1). Sirven series públicas con licencia que lo permita: TCIA (cada colección dice la
+  suya), casos de Radiopaedia (CC BY-NC-SA 3.0) y videos de artículos CC BY. Exportar con la ventana ya puesta y sin
+  anotaciones, y mirar la hoja de contactos antes de guardar.

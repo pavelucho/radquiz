@@ -222,6 +222,31 @@ export function validarImagen(img, fuente) {
   const licencia = LICENCIAS.find((l) => l.valor === fuente?.licencia);
   const prohibidas = lista(img.modificaciones).filter((m) => !["redimensionada", "comprimida"].includes(m));
   if (licencia?.nd && prohibidas.length) p.push(problema("error", "La licencia no permite recortar ni marcar esta figura."));
+  if (img.serie) p.push(...validarSerie(img.serie));
+  return p;
+}
+
+// Una serie (corte a corte o cine), como validar_serie() de tools/validar: que las cuentas cuadren. Los bloques
+// los arma el ayudante del MCP (serie_armar); aquí no se miden sus píxeles.
+export function validarSerie(serie) {
+  const p = [];
+  const entero = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+  if (!["cortes", "cine"].includes(serie.tipo)) p.push(problema("error", "La serie tiene que ser «cortes» o «cine»."));
+  if (!entero(serie.cortes, 2, 400)) p.push(problema("error", "La serie tiene que tener de 2 a 400 cortes."));
+  if (!entero(serie.por_bloque, 1, 36) || !entero(serie.columnas, 1, serie.por_bloque || 36)) {
+    p.push(problema("error", "Cortes por bloque (1 a 36) o columnas (no más que los cortes por bloque) inválidos."));
+  }
+  const lado = lista(serie.lado);
+  if (lado.length !== 2 || !lado.every((v) => entero(v, 32, 1024))) {
+    p.push(problema("error", "El tamaño de los cortes tiene que ser ancho y alto, de 32 a 1024 px."));
+  }
+  if (!entero(serie.clave, 1, serie.cortes || 1)) p.push(problema("error", `El corte clave (${serie.clave}) está fuera de la serie.`));
+  if (serie.tipo === "cine" && !(serie.fps >= 1 && serie.fps <= 60)) p.push(problema("error", "Un cine necesita de 1 a 60 cuadros por segundo."));
+  const esperados = Math.ceil((serie.cortes || 0) / (serie.por_bloque || 1));
+  const drive = lista(serie.bloques_drive);
+  if (drive.length !== esperados) {
+    p.push(problema("error", `La serie necesita ${esperados} bloques en el Drive y tiene ${drive.length}: vuelve a armarla.`));
+  }
   return p;
 }
 
@@ -432,6 +457,28 @@ export function estadoVerificacion(caso, verificacion) {
 //   archivos y no apunta al Drive de nadie.
 // - «publicador» ({ nombre, fecha }): quien publica. Completa la verificación de la licencia si vino vacía (un
 //   .zip hecho por una IA suele traer solo la frase) y, si hay figuras en su Drive, queda como «alojada_por».
+// La serie como la guarda el paquete: los bloques ya están en el Drive del autor desde que se armó la serie
+// (serie_armar), así que publicar no los sube; aquí solo se les pone nombre de archivo, en orden.
+export function serieParaPaquete(id, serie) {
+  const drive = lista(serie.bloques_drive);
+  return {
+    tipo: serie.tipo,
+    cortes: serie.cortes,
+    por_bloque: serie.por_bloque,
+    columnas: serie.columnas,
+    lado: lista(serie.lado).slice(0, 2),
+    clave: serie.clave,
+    ...(serie.tipo === "cine" && serie.fps ? { fps: serie.fps } : {}),
+    bloques: drive.map((_, i) => `${id}-b${i + 1}.jpg`),
+    bloques_drive: drive,
+  };
+}
+
+// Los ids de Drive de los bloques de las series que usa el tema: al publicar no van a la papelera.
+export function bloquesEnDrive(tema, usadas) {
+  return lista(usadas).flatMap((id) => lista(tema.imagenes?.[id]?.serie?.bloques_drive));
+}
+
 export function aPaquete(tema, version, { drive = {}, publicador = null } = {}) {
   const meta = tema.meta;
   const f = tema.fuente;
@@ -455,6 +502,7 @@ export function aPaquete(tema, version, { drive = {}, publicador = null } = {}) 
       modificaciones: lista(img.modificaciones),
       ...(img.notas ? { notas: img.notas } : {}),
       ...(drive[img.id] ? { drive: drive[img.id] } : {}),
+      ...(img.serie ? { serie: serieParaPaquete(img.id, img.serie) } : {}),
     };
   }
   const actualizados = {};

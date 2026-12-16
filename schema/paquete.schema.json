@@ -203,6 +203,86 @@
           "type": "string",
           "pattern": "^[A-Za-z0-9_-]{20,100}$",
           "description": "Id del archivo en el Google Drive de quien publicó el tema, compartido con «cualquiera con el enlace». Si está, la figura se sirve desde ahí y el repositorio no guarda copia en img/."
+        },
+        "serie": {
+          "description": "Serie que se recorre corte a corte (TC, RM…) o cine que se reproduce (ecografía, angiografía…). La figura fija de la ficha (archivo/drive) es el corte clave: lo que se ve mientras carga la serie y donde no se puede recorrer. Los cortes van en bloques: cada bloque es un JPEG con hasta «por_bloque» cortes en una cuadrícula de «columnas» columnas, de izquierda a derecha y de arriba abajo; todos los cortes miden «lado».",
+          "type": "object",
+          "required": [
+            "tipo",
+            "cortes",
+            "por_bloque",
+            "columnas",
+            "lado",
+            "clave",
+            "bloques"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "tipo": {
+              "enum": [
+                "cortes",
+                "cine"
+              ],
+              "description": "cortes: se recorre (rueda, barra, arrastre). cine: se reproduce en bucle a «fps»."
+            },
+            "cortes": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 400,
+              "description": "Cuántos cortes (o cuadros) tiene la serie."
+            },
+            "por_bloque": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 36,
+              "description": "Cortes en cada bloque; el último puede traer menos."
+            },
+            "columnas": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 36
+            },
+            "lado": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "integer",
+                "minimum": 32,
+                "maximum": 1024
+              },
+              "description": "Ancho y alto de cada corte, en píxeles."
+            },
+            "clave": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Número (desde 1) del corte que es la figura fija."
+            },
+            "fps": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 60,
+              "description": "Cuadros por segundo de un cine."
+            },
+            "bloques": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*\\.jpg$"
+              },
+              "description": "Archivos de los bloques en img/, en orden."
+            },
+            "bloques_drive": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{20,100}$"
+              },
+              "description": "Ids en el Google Drive de quien publicó, en el mismo orden que «bloques»; si están, el repositorio no guarda los bloques."
+            }
+          }
         }
       }
     },

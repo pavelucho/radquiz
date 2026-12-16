@@ -34,5 +34,9 @@
     "frontiersin.org",
     "plos.org",
     "journals.plos.org"
-  ]
+  ],
+  "serie": {
+    "peso_bloque_max_kb": 1200,
+    "lado_bloque_max_px": 4096
+  }
 }

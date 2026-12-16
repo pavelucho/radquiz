@@ -172,6 +172,12 @@ pregunta de ese caso: va en la respuesta, o el caso pregunta otra cosa.
   un panel que la ficha no tiene es un error.
 - `modificaciones`: lista de cambios hechos a la figura (`redimensionada`, `comprimida`…). Con licencias ND solo se
   admiten esos dos.
+- `serie` (opcional): la figura es una **serie** que se recorre corte a corte (TC, RM) o un **cine** que se reproduce
+  (ecografía, angiografía, fluoroscopía). No la escribe la IA: la arma `serie_armar` (servidor MCP) desde imágenes
+  exportadas o un video, y la figura normal de la ficha es el corte clave. Para el texto cambia poco: el enunciado
+  puede decir «recorra la serie axial» o «reproduzca el cine», y dice dónde mirar («en los cortes del techo
+  ventricular»), nunca en qué corte está el hallazgo ni qué se ve. Con una serie no hace falta que el corte clave
+  muestre lo que se pregunta: buscarlo es parte de la lectura.
 
 ## 8. Antiejemplos (errores reales del piloto ATM y de los temas de MSK y RadCases)
 
