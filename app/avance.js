@@ -3,8 +3,9 @@
 // funciona igual y simplemente no recuerda nada.
 //
 // Una clave por tema, «radquiz.avance.v1:<segmento>/<tema>»:
-//   casos   id → { m: "alt", r: huella de la opción elegida, t, n }        con alternativas
-//              { m: "sin", ok: true|false, c: huella de la correcta, t, n } sin alternativas: lo marca el residente
+//   casos   id → { m: "alt", r: huella de la opción elegida, t, n, k }        con alternativas
+//              { m: "sin", ok: true|false, c: huella de la correcta, t, n, k } sin alternativas: lo marca el residente
+//           (t: cuándo, n: cuántas veces, k: aciertos seguidos, para espaciar el repaso del Scroll infinito)
 //   tanda   { ids, i, creada, cuales }: la tanda en curso, para retomarla
 //   resumen { vistos, bien, total, titulo, t }: lo que muestra la portada sin cargar el tema
 //
@@ -87,9 +88,12 @@ export function estadoDe(caso, r) {
   return elegida === caso.correcta ? "bien" : "mal";
 }
 
-export function anotar(avance, caso, respuesta) {
+// «k»: cuántas veces seguidas se acertó el caso (0 al fallar). Con él, el Scroll infinito espacia el repaso
+// (app/scroll-logica.js): cuanto más seguidas, más tarde vuelve. Sin «ok» (true o false) se conserva el de antes.
+export function anotar(avance, caso, respuesta, ok) {
   const previa = avance.casos[caso.id];
-  avance.casos[caso.id] = { ...respuesta, t: Date.now(), n: (previa?.n || 0) + 1 };
+  const k = ok === true ? (previa?.k || 0) + 1 : ok === false ? 0 : previa?.k;
+  avance.casos[caso.id] = { ...respuesta, t: Date.now(), n: (previa?.n || 0) + 1, ...(k === undefined ? {} : { k }) };
 }
 
 export function contar(casos, avance) {

@@ -9,6 +9,8 @@ import { $, esc, cargarJSON, SEGMENTOS } from "./comun.js";
 import { AREAS } from "./areas.js";
 import { indiceEnVivo, fusionarIndice, indicesDeCasos } from "./publicado.js";
 import { resumenes, resumenesLecturas } from "./avance.js";
+import { leerFavoritos } from "./favoritos.js";
+import { miniaturaDrive } from "./drive.js";
 import {
   criterioDe, consultaDe, nombreCriterio, hayCriterio, contar, indicePorRuta, nombreArea, palabras, SIN_TILDES,
 } from "./cuestionario.js";
@@ -91,11 +93,12 @@ function tarjeta(paquete, coinciden = null) {
   </article>`;
 }
 
-// El último tema que el residente dejó a medias, arriba de todo: para terminarlo hay que encontrarlo.
+// El último tema que el residente dejó a medias, arriba de todo: para terminarlo hay que encontrarlo. Un tema
+// tocado solo en el scroll infinito no cuenta (su resumen lleva t = 0): ahí no se «deja» un tema a medias.
 function continuar(paquetes) {
   const porRuta = new Map(paquetes.map((p) => [p.ruta, p]));
   const ultimo = [...mios.values()]
-    .filter((r) => porRuta.has(r.ruta) && r.vistos < (porRuta.get(r.ruta).casos?.publicado || 0))
+    .filter((r) => r.t && porRuta.has(r.ruta) && r.vistos < (porRuta.get(r.ruta).casos?.publicado || 0))
     .sort((a, b) => (b.t || 0) - (a.t || 0))[0];
   if (!ultimo) return "";
   const p = porRuta.get(ultimo.ruta);
@@ -107,6 +110,26 @@ function continuar(paquetes) {
         <span>Te faltan ${plural(total - ultimo.vistos, "caso", "casos")} de ${total}</span></div></div>
     <a class="boton primary" href="practica.html?tema=${ruta}">Continuar</a>
   </section>`;
+}
+
+// Arriba de los temas: el scroll infinito (un caso tras otro, de todos los temas) y, si hay, tus favoritos.
+const ICONO_SCROLL = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><path d="M12 15.5V8.2M9 11l3-3 3 3"/></svg>`;
+const ICONO_CORAZON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 4.6 13A4.7 4.7 0 0 1 11.3 6.4l.7.7.7-.7A4.7 4.7 0 0 1 19.4 13Z"/></svg>`;
+function atajos() {
+  const favoritos = leerFavoritos();
+  const minis = favoritos.map((f) => (f.drive ? miniaturaDrive(f.drive, 96) : f.src || "")).filter(Boolean).slice(0, 3);
+  return `<div class="atajos">
+    <a class="panel atajo principal" href="scroll.html">${ICONO_SCROLL}
+      <span class="crece"><b>Scroll infinito</b>
+        <small>Un caso tras otro, de todos los temas: respondes, ves la explicación y deslizas al siguiente.</small></span>
+      <span class="boton primary">Abrir</span></a>
+    ${favoritos.length ? `<div class="panel atajo favoritos">${ICONO_CORAZON}
+      <span class="crece"><b>Tus favoritos · ${favoritos.length}</b>
+        ${minis.length ? `<span class="atajo-minis">${minis.map((m) => `<img src="${esc(m)}" alt="" loading="lazy" decoding="async">`).join("")}</span>`
+          : `<small>Guardados en este aparato.</small>`}</span>
+      <span class="row"><a class="boton" href="scroll.html?ver=favoritos">Ver</a>
+        <a class="boton" href="scroll.html?favoritos=1">Repasar</a></span></div>` : ""}
+  </div>`;
 }
 
 let paquetes = [];
@@ -193,6 +216,7 @@ function pintarArmado() {
       <p><b>${esc(nombreCriterio(criterio))}</b>: ${plural(total, "caso", "casos")} de ${plural(porTema.length, "tema", "temas")}</p></div>
     <div class="row">
       <a class="boton primary" href="${enlace("practica.html", criterio)}">Practicar</a>
+      <a class="boton" href="${enlace("scroll.html", criterio)}">Scroll infinito</a>
       <a class="boton" href="${enlace("sala.html", criterio, "crear=1")}">Presentar en una sala</a>
       <a class="boton" href="${enlace("tablero.html", criterio)}">Tablero</a>
     </div>`;
@@ -257,7 +281,7 @@ async function iniciar() {
   const verificados = paquetes.reduce((n, p) => n + Math.min(p.casos?.verificado || 0, p.casos?.publicado || 0), 0);
   $("#resumen").textContent = `${plural(paquetes.length, "tema", "temas")} · ${plural(casos, "caso", "casos")}`
     + `${lecturas ? ` · ${plural(lecturas, "lectura", "lecturas")}` : ""} · ${verificados} verificados`;
-  app.innerHTML = dibujarBuscador();
+  app.innerHTML = atajos() + dibujarBuscador();
   let espera = 0;
   // Al escribir se cierra el desplegable: tapaba el cuestionario armado (y su «Practicar») justo cuando aparece, y en el
   // celular un toque ahí caía en un botón de segmento. Se vuelve a abrir con «Segmentos».

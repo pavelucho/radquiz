@@ -20,6 +20,7 @@ import { transicion } from "./transiciones.js";
 import {
   hayAlmacenamiento, huella, leerAvance, guardarAvance, borrarAvance, leerModo, guardarModo, estadoDe, anotar, contar,
 } from "./avance.js";
+import { claveFavorito, esFavorito, alternarFavorito, fichaFavorito, completarFavorito } from "./favoritos.js";
 
 const LETRAS = "ABCDE";
 const params = new URLSearchParams(location.search);
@@ -89,8 +90,9 @@ function guardar() {
   guardarAvance(CLAVE_MEZCLA, avance);
 }
 
-function anotarCaso(caso, respuesta) {
-  anotar(caso._o.avance, { id: caso._id }, respuesta);
+// «ok» lleva la cuenta de aciertos seguidos del caso (app/avance.js), con la que el scroll infinito espacia el repaso.
+function anotarCaso(caso, respuesta, ok) {
+  anotar(caso._o.avance, { id: caso._id }, respuesta, ok);
   tocados.add(caso._o.ruta);
 }
 
@@ -234,6 +236,7 @@ function vistaCaso() {
       aria-valuenow="${actual + 1}"><i style="width:${(100 * (actual + 1)) / casos.length}%"></i></div>
     <div class="qhead">
       <span class="qnum">${actual + 1}<small> / ${casos.length}</small></span>
+      ${revision || caso.estado !== "publicado" ? "" : corazon(caso)}
       ${revelado ? `<span class="tema">${esc(caso.tema)}</span>` : ""}
       ${revelado && mezcla ? `<span class="src">${esc(caso._o.paquete.titulo)}</span>` : ""}
       ${caso.estado !== "publicado" ? `<span class="badge borrador">${esc(caso.estado)}</span>` : sello(caso, caso._o.paquete.personas)}
@@ -272,11 +275,35 @@ function vistaCaso() {
   if ($("#otra-tanda")) $("#otra-tanda").onclick = () => { retomada = false; empezar(); };
   const botonReporte = $("#reportar");
   if (botonReporte) botonReporte.onclick = () => reportar(caso._o.ruta, caso._id, botonReporte);
+  if ($("#favorito")) {
+    $("#favorito").onclick = () => alternarCorazon(caso);
+    // La ficha de un favorito traído de otro aparato se completa al verlo (título, miniatura).
+    if (esFavorito(claveDe(caso))) completarFavorito(claveDe(caso), fichaFavorito(caso, caso._o.paquete, caso._o.imagen));
+  }
   $("#anterior").onclick = () => ir(actual - 1);
   $("#siguiente").onclick = () => (ultima ? transicion(resultado, { tipo: "fase" }) : ir(actual + 1));
   marcador();
   resumirAjustes();
   precargar(casos[actual + 1]);
+}
+
+// El corazón: guarda el caso en «Tus favoritos» (scroll.html?ver=favoritos), en este aparato.
+const claveDe = (caso) => claveFavorito(caso._o.ruta, caso._id);
+const CORAZON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 4.6 13A4.7 4.7 0 0 1 11.3 6.4l.7.7.7-.7A4.7 4.7 0 0 1 19.4 13Z"/></svg>`;
+function corazon(caso) {
+  const si = esFavorito(claveDe(caso));
+  return `<button type="button" id="favorito" class="corazon${si ? " activo" : ""}" aria-pressed="${si}"
+    aria-label="${si ? "Quitar de tus favoritos" : "Guardar en tus favoritos"}" title="${si ? "En tus favoritos" : "Guardar en tus favoritos"} (F)">${CORAZON}</button>`;
+}
+function alternarCorazon(caso) {
+  const quedo = alternarFavorito(claveDe(caso), fichaFavorito(caso, caso._o.paquete, caso._o.imagen));
+  const boton = $("#favorito");
+  if (quedo === null || !boton) return;
+  boton.classList.toggle("activo", quedo);
+  boton.setAttribute("aria-pressed", String(quedo));
+  boton.setAttribute("aria-label", quedo ? "Quitar de tus favoritos" : "Guardar en tus favoritos");
+  boton.title = `${quedo ? "En tus favoritos" : "Guardar en tus favoritos"} (F)`;
+  if (quedo) { boton.classList.remove("late"); void boton.offsetWidth; boton.classList.add("late"); }
 }
 
 // Descarga de antemano las imágenes del caso siguiente, para que la red lenta no frene la clase.
@@ -291,7 +318,7 @@ function responder(original) {
   const caso = casos[actual];
   if (respuestas.has(caso.id)) return;
   respuestas.set(caso.id, { m: "alt", elegida: original });
-  anotarCaso(caso, { m: "alt", r: huella(caso.opciones[original]) });
+  anotarCaso(caso, { m: "alt", r: huella(caso.opciones[original]) }, original === caso.correcta);
   guardar();
   recienRespondido = caso.id;
   vistaCaso();
@@ -317,7 +344,7 @@ function calificar(ok) {
   const caso = casos[actual];
   if (respuestas.has(caso.id) || !reveladas.has(caso.id)) return;
   respuestas.set(caso.id, { m: "sin", ok });
-  anotarCaso(caso, { m: "sin", ok, c: huella(caso.opciones[caso.correcta]) });
+  anotarCaso(caso, { m: "sin", ok, c: huella(caso.opciones[caso.correcta]) }, ok);
   guardar();
   vistaCaso();
   enfocarSiguiente();
@@ -619,6 +646,10 @@ document.addEventListener("keydown", (e) => {
   }
   if ($("#acerte") && (e.key === "1" || e.key === "2")) {
     calificar(e.key === "1");
+    return;
+  }
+  if (e.key.toLowerCase() === "f" && $("#favorito")) {
+    alternarCorazon(casos[actual]);
     return;
   }
   const pos = "abcde".indexOf(e.key.toLowerCase());

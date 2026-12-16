@@ -19,7 +19,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 DESTINO = RAIZ / "_site"
-ARCHIVOS_APP = ["index.html", "practica.html", "lectura.html", "lectura-vivo.html", "sala.html", "tablero.html", "tabu.html",
+ARCHIVOS_APP = ["index.html", "practica.html", "scroll.html", "lectura.html", "lectura-vivo.html", "sala.html", "tablero.html", "tabu.html",
                 "manual.html", "estudio.html"]
 
 

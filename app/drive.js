@@ -28,6 +28,12 @@ export function urlDrive(id) {
   return ID_DRIVE.test(id || "") ? `${IMAGENES}${id}=s0` : "";
 }
 
+// Una miniatura (el lado mayor a «lado» px) del mismo servidor, para listas como «Tus favoritos»: unos 28 KB en vez
+// de 180. Es la figura redimensionada, entera: las licencias ND lo permiten (no se recorta ni se anota).
+export function miniaturaDrive(id, lado = 400) {
+  return ID_DRIVE.test(id || "") ? `${IMAGENES}${id}=s${Math.round(lado)}` : "";
+}
+
 // La misma figura por la API de Drive con la clave del sitio.
 export function urlApiDrive(id) {
   return ID_DRIVE.test(id || "") ? `${API}/files/${id}?alt=media&key=${encodeURIComponent(claveDrive)}` : "";
@@ -40,7 +46,7 @@ export function activarRespaldoDrive() {
   document.addEventListener("error", (e) => {
     const img = e.target;
     if (!(img instanceof HTMLImageElement) || !img.src.startsWith(IMAGENES)) return;
-    const id = img.src.slice(IMAGENES.length).replace(/=s0$/, "");
+    const id = img.src.slice(IMAGENES.length).replace(/=s\d+$/, "");
     if (ID_DRIVE.test(id)) img.src = urlApiDrive(id);
   }, true);
 }

@@ -524,6 +524,52 @@ JPG, lado mayor ≤ 1600 px, ≤ 250 KB, sin datos de pacientes. v1: solo open a
   - El 2026-10-01 se asignó a los 1016 casos de los 13 temas del autor (siete agentes con la rúbrica), y ese mismo día
     se desplegó la web (`38ae714`) y se volvieron a publicar 11 temas; ATM conservó sus 27 sellos. Notas de casos
     dudosos y errores de contenido en `referencia/revision-dificultad-2026-10-01.md` (local).
+- Scroll infinito y favoritos (2026-12-16, pedido del autor: un modo «tipo TikTok o Instagram» con las preguntas ya
+  publicadas, y un corazón para guardar casos en «Tus favoritos»). `scroll.html` + `app/scroll.js`; el orden, sin
+  pantalla, en `app/scroll-logica.js`; los favoritos en `app/favoritos.js`. Decisiones:
+  - Una tarjeta por caso a pantalla completa con desplazamiento nativo (`scroll-snap-type: y mandatory` y
+    `scroll-snap-stop: always`: un gesto, un caso). Se responde en la tarjeta y ahí salen veredicto («Era la D: …»), la
+    explicación y la perla; el cuerpo se desplaza por dentro y, desde su final, el gesto siguiente pasa de caso. La
+    figura se queda con lo que el texto deja (mínimo `clamp(130px, 27%, 220px)`, máximo 62 %; al responder, 34 %) y
+    las figuras de la respuesta se agregan en un carrusel con «Caso | Respuesta». El crédito va en una línea con «…» y
+    se abre entero al tocarlo (en 360 × 640 tres líneas le quitaban media figura): **que el autor confirme que esa
+    atribución abreviada le basta** para las licencias. En pantallas anchas, figura a la izquierda y caso a la derecha.
+  - De todos los temas, mezclados y sin fin. No es al azar (`siguiente()`): intercala temas y segmentos (no el mismo
+    tema dos veces seguidas ni tres seguidos del mismo segmento), intercala repasos vencidos (1 de cada 4) con nuevos, el
+    fallado vuelve a las 6–10 tarjetas (una vez), el saltado a partir de las 12 (hasta dos veces) y la dificultad sigue cómo le va (sube de nivel con 4 de 5, baja con 2
+    o menos). Para no adelantar respuestas, nada que comparta figura con lo de las últimas 40 tarjetas ni con la misma
+    respuesta en las últimas 15. Si no queda nada nuevo, recicla. Repaso espaciado por aciertos seguidos: el avance
+    guarda `k` (`anotar(…, ok)`, también desde la práctica); fallado vuelve al día, y con 1, 2, 3 y 4 o más aciertos seguidos,
+    a los 3, 7, 21 y 60 días. Evidencia que lo sostiene (PubMed): Rozenshtein 2016 JACR (10.1016/j.jacr.2016.03.031) y Tung y
+    Matalon 2023 JACR (10.1016/j.jacr.2023.04.026), intercalado en radiología; Morin 2019 Pediatr Radiol
+    (10.1007/s00247-019-04415-3) y Kuperstock 2019 Laryngoscope (10.1002/lary.27299), repaso espaciado.
+  - Sin imagen fuera por defecto (casilla en los ajustes; si el filtro solo tiene preguntas de texto, entran solas). Se
+    puede pasar sin responder: no se anota en el avance y vuelve más adelante. Cada 15 casos, una pausa con lo acertado. Ajustes en
+    una hoja: segmento, área, diagnóstico, sin imagen, solo verificados y con o sin alternativas (el mismo de la
+    práctica). Teclas: ↓/J, ↑/K, A–E, F, ←/→, Enter, 1/2; flechas a la derecha con ratón.
+  - Carga por partes: al entrar, tres temas (espera dos o 6 s) y después uno más cada 4 casos hasta tenerlos todos;
+    tarjetas con contenido solo 3 a cada lado de la actual. Cuántos casos con figura tiene cada tema se guarda en el
+    aparato (`radquiz.scroll.temas`), no en `indice_casos`: las reglas de ese nodo no admiten campos nuevos.
+  - La sesión (qué se vio, para no repetir) va en `radquiz.scroll.v1:<filtro>` y se retoma en la misma tarjeta, con lo
+    respondido; pasadas 6 horas empieza otra (el avance queda). Lo respondido entra en el avance de cada tema, pero el
+    resumen conserva la hora de la práctica, así que el scroll no cambia «Seguir donde lo dejaste» (`continuar()`
+    ignora `t = 0`).
+  - Favoritos solo en el aparato (`radquiz.favoritos.v1`, decisión del autor: sin cuentas), con ficha para la lista
+    (título, subtema, id de Drive o ruta de la figura **de la pregunta**, nunca de la respuesta, y el comienzo del
+    enunciado). Corazón en el scroll y en la práctica (tecla F). «Tus favoritos» (`scroll.html?ver=favoritos`):
+    miniaturas de Drive a 400 px (`miniaturaDrive()`, 28 KB en vez de 180; el respaldo de la API ahora quita cualquier
+    `=sN`), punto verde o rojo según la última vez, quitar con «Deshacer», «Repasar en scroll» (`?favoritos=1`, en orden
+    y en vueltas) y «Pasar a otro aparato»: un enlace `#f=ruta:id.id~…` (y un QR si cabe en la versión 10) que, abierto
+    en el otro, los agrega tras confirmar. Sin doble toque para el corazón: el autor no lo pidió y en una figura choca
+    con ampliar.
+  - Compartir (Web Share o copiar) manda `scroll.html?caso=<ruta>:<id>`, que abre ese caso primero, sin la respuesta.
+  - Portada: tarjetas «Scroll infinito» y «Tus favoritos · N» arriba de los temas, y «Scroll infinito» en el
+    cuestionario armado. Manual: sección «Scroll infinito y favoritos».
+  Probado en el navegador con los datos de producción (375 × 812, 360 × 640 y 1440 × 900): responder con toque y con
+  teclas, explicación, paso al siguiente y virtualización, sesión retomada tras recargar, pausa, modo sin alternativas,
+  carrusel de la respuesta, ampliar, filtro por segmento, caso compartido, favoritos (guardar, lista, quitar, pasar por
+  enlace e importar, repasar en scroll), corazón en la práctica, portada. La lógica del orden, en Node. **No probado en
+  un celular real**: falta ver en iOS y Android el gesto que pasa de la explicación (scroll anidado) al caso siguiente.
 - Manual de uso por papel: `manual.html`, en línea. Camino con Git (alternativo):
   `tools/aprobar <carpeta> --revisor <usuario> --todos|--casos a,b [--estado publicado]`.
 - `referencia/` y `PROMPT_INICIO.md` están en `.gitignore`: solo locales (el respaldo del piloto tiene recortes ND).

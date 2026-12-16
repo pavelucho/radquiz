@@ -38,6 +38,7 @@ try{var r=document.documentElement,m=localStorage.getItem("radquiz.movimiento");
         <li><a href="#jugar">Jugar en una sala en vivo</a></li>
         <li><a href="#puntos">Cómo se cuentan los puntos</a></li>
         <li><a href="#practicar">Practicar por tu cuenta</a></li>
+        <li><a href="#scroll">Scroll infinito y favoritos</a></li>
         <li><a href="#leer">Leer casos enteros</a></li>
         <li><a href="#buscar">Buscar y armar un cuestionario</a></li></ul></div>
       <div><p class="tema">Presentadores</p><ul>
@@ -138,6 +139,40 @@ try{var r=document.documentElement,m=localStorage.getItem("radquiz.movimiento");
         cada tema muestra cuánto llevas, y arriba aparece <b>Seguir donde lo dejaste</b>. El avance no sale de ese
         aparato —no hay cuentas— y no pasa de un aparato a otro. En una computadora compartida, o para empezar de cero,
         usa <b>Borrar mi avance</b> al terminar una tanda. En una ventana privada no se guarda nada.</p>
+      <h3 id="scroll">Scroll infinito: un caso tras otro, y tus favoritos</h3>
+      <ol class="pasos">
+        <li>En la página de inicio, arriba de los temas, toca <b>Scroll infinito</b>. Es como deslizar videos en el celular,
+          pero con casos: un caso por pantalla, con su figura, la pregunta y las alternativas. Respondes y ahí mismo ves si
+          acertaste, la explicación y la perla. Si la explicación es larga, bájala dentro del caso; desde el final, un
+          gesto más hacia arriba trae el caso siguiente.</li>
+        <li>Los casos salen de <b>todos los temas, mezclados</b>, y no se acaban. No es al azar: alterna segmentos,
+          intercala casos nuevos con repasos y ajusta la dificultad a cómo te va. Un caso que fallas <b>vuelve</b> unas
+          tarjetas después y otra vez al día siguiente; uno que aciertas vuelve cada vez más espaciado (3, 7, 21 y 60
+          días). Los que salen de nuevo llevan la etiqueta <b>Repaso</b>.</li>
+        <li>Puedes pasar un caso sin responder: no cuenta como fallado y vuelve más adelante. Cada 15 casos aparece una
+          <b>pausa</b> con cuántos acertaste; sigue deslizando o toca <b>Terminar por hoy</b>.</li>
+        <li>Toca la figura para ampliarla (con ventana/nivel, como en la práctica). Si el caso tiene figuras de la
+          respuesta, al responder aparecen junto a la del caso: tócalas arriba (<b>Caso</b> | <b>Respuesta</b>) o desliza
+          la figura de lado.</li>
+        <li>Arriba, el nombre del filtro (<b>Todos los temas</b>) abre los ajustes: un segmento, un área o un diagnóstico;
+          incluir las preguntas sin imagen (física, gestión, protocolos: fuera por defecto); solo los verificados; y con o
+          sin alternativas, como en la práctica. Desde un cuestionario armado en el buscador, <b>Scroll infinito</b> trae
+          solo esos casos.</li>
+        <li><b>El corazón</b> guarda el caso en <b>Tus favoritos</b> (el ♥ de arriba a la derecha, o la tarjeta de la
+          página de inicio). Ahí los ves en miniatura, con un punto verde o rojo según cómo te fue la última vez, y
+          puedes <b>Repasar en scroll</b> solo tus favoritos. El corazón también está en la práctica, junto al número del
+          caso.</li>
+        <li><b>Compartir</b>, debajo de la explicación, manda el enlace de ese caso, sin la respuesta: quien lo abre lo ve
+          primero y sigue con su propio scroll.</li>
+        <li>En la computadora: <kbd>↓</kbd> o <kbd>J</kbd> pasa al siguiente, <kbd>↑</kbd> o <kbd>K</kbd> vuelve,
+          <kbd>A</kbd>–<kbd>E</kbd> responde, <kbd>F</kbd> marca el favorito y <kbd>←</kbd> <kbd>→</kbd> cambian de
+          figura. También sirven la rueda del ratón y las flechas de la derecha.</li>
+      </ol>
+      <p class="caja"><b>Todo queda en tu aparato.</b> Lo que respondes en el scroll cuenta en el avance de cada tema,
+        igual que en la práctica, pero no cambia «Seguir donde lo dejaste». Los favoritos tampoco salen de tu aparato.
+        Para llevarlos a otro, en Tus favoritos toca <b>Pasar a otro aparato</b>: te da un enlace (y un QR, si son pocos)
+        que, abierto en el otro aparato, los agrega a los que tenga. <b>Empezar de nuevo</b>, en los ajustes, olvida qué
+        viste en esta sesión del scroll, no tu avance ni tus favoritos.</p>
       <h3 id="leer">Leer casos enteros, como en un libro de casos</h3>
       <ol class="pasos">
         <li>Los temas con <b>lecturas</b> tienen el botón <b>Leer</b> (o <b>Leer casos abiertos</b> si además tienen
@@ -159,7 +194,8 @@ try{var r=document.documentElement,m=localStorage.getItem("radquiz.movimiento");
           un tema («neumotórax», «Chiari», «menisco»); sin tildes también vale. O toca un <b>segmento</b> (Tórax,
           Neurorradiología…) y, dentro, un <b>área</b> (Pleura, Vía aérea…). Cada botón dice cuántos casos hay.</li>
         <li>Debajo aparece el <b>cuestionario armado</b>: cuántos casos coinciden y de cuántos temas. <b>Practicar</b> los
-          junta en una sola práctica, de todos los temas y en orden al azar; <b>Presentar en una sala</b> y <b>Tablero</b>
+          junta en una sola práctica, de todos los temas y en orden al azar; <b>Scroll infinito</b> los pasa uno tras otro;
+          <b>Presentar en una sala</b> y <b>Tablero</b>
           los llevan a una sesión de clase.</li>
         <li>Las tarjetas de los temas se filtran también: cada una ofrece practicar el tema entero o <b>solo los casos que
           coinciden</b>.</li>
@@ -666,7 +702,8 @@ try{var r=document.documentElement,m=localStorage.getItem("radquiz.movimiento");
       <h2>Privacidad y licencias</h2>
       <ul>
         <li>No hay cuentas. En una sala solo se guardan el nombre o apodo, las respuestas y los puntajes, y se borran al
-          cerrarla (o, si nadie la cierra, pasadas 24 horas). La práctica individual no guarda nada.</li>
+          cerrarla (o, si nadie la cierra, pasadas 24 horas). La práctica individual y el scroll infinito no guardan nada
+          fuera de tu aparato: tu avance y tus favoritos quedan en el navegador.</li>
         <li>El tablero por equipos guarda los nombres de los equipos y los puntajes solo en el navegador de la computadora
           que proyecta, para aguantar una recarga. «Armar otra» o «Nueva partida» los borran. El Tabú hace lo mismo en el
           aparato con que se juega.</li>

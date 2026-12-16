@@ -1771,6 +1771,225 @@ body.presentador .stage .viewer img { max-height: max(220px, calc(100vh - 330px)
 @media (hover: none) {
   .ctrl .teclas, .tabu-juego kbd, .tb-anuncio kbd, .ctrl kbd { display: none; }
 }
+/* ------------------------------------------------------------------ scroll infinito (scroll.html, app/scroll.js)
+   Un caso por pantalla y un gesto por caso, como en las redes. El desplazamiento es el del navegador (scroll-snap):
+   cada tarjeta mide lo mismo que el contenedor y no se puede saltar más de una de un golpe (scroll-snap-stop).
+   Dentro de la tarjeta, la figura se queda con lo que el texto deja (al menos 120 px, como mucho el 62 %); al
+   responder baja al 34 % y el cuerpo, con la explicación, se desplaza por su cuenta: al llegar a su final, el gesto
+   siguiente pasa de caso. Mientras se lee no se mueve nada: solo el trazo de la correcta al responder y el latido del
+   corazón al guardar. */
+body.pagina-scroll { height: 100%; overflow: hidden; overscroll-behavior: none; }
+.scroll { height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+header.scroll-barra {
+  flex-wrap: nowrap; gap: 6px; min-height: 0; padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left));
+  background: var(--fondo);
+}
+.scroll-barra .brand { flex: none; min-height: 44px; }
+.scroll-barra .brand .logo { width: 30px; height: 30px; }
+.bar button.scroll-filtro, .bar button.scroll-filtro:not(:disabled):hover {
+  display: grid; justify-items: start; gap: 2px; min-width: 0; max-width: 100%; margin-right: auto; padding: 4px 28px 4px 10px;
+  text-align: left; border-radius: 10px;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23c5c2bd' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center / 11px 7px;
+}
+.bar button.scroll-filtro:not(:disabled):hover { background-color: var(--panel-2); border-color: var(--linea); }
+.scroll-filtro .eyebrow { font-size: 10.5px; color: var(--marca); }
+.scroll-filtro b { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-ui); font-weight: 600; color: var(--tinta); }
+.vista-favoritos .bar button.scroll-filtro { background-image: none; padding-right: 10px; }
+.scroll-cuenta {
+  display: inline-flex; align-items: center; gap: 1px; flex: none; padding: 0 4px;
+  font: 600 var(--t-ui)/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--mute);
+}
+.scroll-cuenta:empty { display: none; }
+.scroll-cuenta::before { content: ""; width: 16px; height: 16px; margin-right: 4px; background: var(--i-ok) center / contain no-repeat; }
+.scroll-cuenta b { font-weight: 700; color: var(--ok); }
+.bar a.scroll-favs { flex: none; min-width: 44px; min-height: 44px; padding: 6px 10px; gap: 5px; color: var(--tinta-2); font-variant-numeric: tabular-nums; }
+.scroll-favs svg, button.corazon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.bar a.scroll-favs:has(#n-favoritos:not(:empty)), .bar a.scroll-favs[aria-current] { color: var(--mal); }
+.scroll-favs:has(#n-favoritos:not(:empty)) svg, .scroll-favs[aria-current] svg { fill: currentColor; }
+#n-favoritos { font-size: var(--t-ui); font-weight: 600; color: var(--tinta-2); }
+
+.feed {
+  position: relative; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+  scroll-snap-type: y mandatory; scrollbar-width: none; outline: none;
+}
+.feed::-webkit-scrollbar { display: none; }
+.feed-cargando { display: grid; place-items: center; height: 100%; }
+.tarjeta {
+  position: relative; display: flex; flex-direction: column; width: 100%; max-width: 720px; height: 100%; margin-inline: auto;
+  overflow: hidden; scroll-snap-align: start; scroll-snap-stop: always;
+}
+.tarjeta + .tarjeta { border-top: 1px solid var(--linea); }
+
+/* la figura: un carrusel (Caso y, al responder, las de la respuesta) sobre fondo negro, con el crédito debajo */
+.t-figura { position: relative; flex: 1 1 0; display: flex; flex-direction: column; min-height: clamp(130px, 27%, 220px); max-height: 62%; background: #000; }
+.tarjeta.respondida .t-figura { min-height: 34%; }
+.t-carrusel {
+  flex: 1 1 auto; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none;
+}
+.t-carrusel::-webkit-scrollbar { display: none; }
+.t-fig { flex: 0 0 100%; min-width: 0; margin: 0; display: flex; flex-direction: column; scroll-snap-align: center; scroll-snap-stop: always; }
+.t-marco { position: relative; flex: 1 1 auto; min-height: 0; }
+.t-marco img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; cursor: zoom-in;
+  -webkit-user-drag: none; user-select: none; -webkit-touch-callout: none;
+}
+/* El crédito, en una línea: tocándolo se ve entero (en una pantalla de 640 px, tres líneas le quitaban media figura). */
+.t-credito {
+  flex: none; padding: 5px 12px 6px; font-size: 11.5px; line-height: 1.35; color: var(--mute); background: var(--fondo-hondo);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+}
+.t-credito.abierto { white-space: normal; cursor: auto; }
+.t-credito a { color: var(--tinta-2); text-decoration-color: rgba(197, 194, 189, .4); }
+.t-selector {
+  position: absolute; top: 8px; left: 50%; z-index: 2; transform: translateX(-50%);
+  display: flex; gap: 2px; padding: 3px; background: rgba(12, 11, 9, .86); border: 1px solid var(--linea-2); border-radius: 999px;
+}
+.t-selector button, .t-selector button:not(:disabled):hover {
+  min-height: 34px; padding: 4px 12px; border: 0; border-radius: 999px; background: transparent; font-size: var(--t-s); color: var(--tinta-2);
+  white-space: nowrap;
+}
+.t-selector button[aria-pressed="true"], .t-selector button[aria-pressed="true"]:not(:disabled):hover { background: var(--marca); color: var(--marca-tinta); }
+
+/* el cuerpo: lo que se lee, con su propio desplazamiento */
+.t-cuerpo {
+  flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 11px;
+  padding: 10px clamp(14px, 4vw, 22px) calc(14px + env(safe-area-inset-bottom));
+}
+.t-cuerpo > * { flex: none; }
+.tarjeta.sin-figura .t-cuerpo { flex: 1 1 auto; }
+.tarjeta.sin-figura:not(.respondida) .t-cuerpo > :first-child { margin-top: auto; }
+.tarjeta.sin-figura:not(.respondida) .t-cuerpo > :last-child { margin-bottom: auto; }
+.t-cabeza { display: flex; align-items: center; gap: 6px; min-height: 40px; margin: -4px -6px -6px 0; }
+.t-origen { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-repaso { flex: none; color: var(--marca); border-color: var(--marca-borde); background: var(--marca-suave); }
+.tarjeta .stem { font-size: clamp(17px, .5vw + 15px, 20px); line-height: 1.42; }
+.tarjeta.sin-figura .stem { font-size: clamp(19px, 1vw + 15px, 24px); line-height: 1.38; }
+.tarjeta .opts { gap: 7px; }
+.tarjeta .opt { grid-template-columns: 32px minmax(0, 1fr); gap: 11px; min-height: 48px; padding: 6px 12px 6px 8px; font-size: 16px; line-height: 1.3; }
+.tarjeta .opt .k { width: 32px; height: 32px; font-size: var(--t-base); border-radius: 8px; }
+.tarjeta .verdict { padding: 10px 14px; font-size: var(--t-l); }
+.tarjeta .verdict::before { width: 30px; height: 30px; background-size: 18px; }
+.tarjeta .exp, .tarjeta .pearl { font-size: 16px; }
+.t-libre { display: grid; gap: 8px; justify-items: start; }
+.tarjeta .autocalif > span { flex-basis: 100%; }
+.t-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.t-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.t-acciones > * { flex: 1 1 auto; }
+.t-sigue {
+  display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 0 2px;
+  font-size: var(--t-s); color: var(--mute); text-align: center;
+}
+.t-sigue::before { content: "↑"; font-weight: 700; color: var(--marca); }
+
+/* los avisos del scroll salen arriba, bajo la cabecera: abajo taparían las opciones */
+.toast.scroll-toast {
+  top: calc(max(6px, env(safe-area-inset-top)) + 58px); bottom: auto; width: max-content;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px;
+}
+.toast.scroll-toast .enlace { min-height: 32px; padding: 0; font-weight: 600; color: var(--marca); background: none; border: 0; }
+
+/* el corazón: guardar en favoritos (aquí y en la práctica) */
+button.corazon, button.corazon:not(:disabled):hover {
+  flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0;
+  color: var(--tinta-2); background: transparent; border: 1px solid transparent; border-radius: 50%;
+}
+button.corazon:not(:disabled):hover { background: var(--panel-2); color: var(--tinta); }
+button.corazon.activo, button.corazon.activo:not(:disabled):hover { color: var(--mal); }
+button.corazon.activo svg { fill: currentColor; }
+button.corazon svg { width: 24px; height: 24px; }
+:root:not([data-movimiento="no"]) button.corazon.late svg { animation: latido-favorito .45s cubic-bezier(.3, .7, .3, 1.5); }
+@keyframes latido-favorito { 35% { transform: scale(1.3); } }
+
+/* pausas: el corte cada 15 casos, la vuelta de los favoritos y los avisos */
+.t-pausa {
+  margin: auto; width: 100%; max-width: 540px; padding: 28px clamp(18px, 5vw, 32px);
+  display: grid; gap: 12px; justify-items: center; text-align: center;
+}
+.t-pausa .eyebrow { color: var(--marca); }
+.t-pausa-acciones { justify-content: center; }
+
+/* con ratón: dos flechas a la derecha (la rueda también pasa de caso) */
+.feed-flechas { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .feed-flechas { position: fixed; right: max(16px, env(safe-area-inset-right)); top: 50%; z-index: 6; transform: translateY(-50%); display: grid; gap: 8px; }
+  .feed-flechas button { width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: var(--t-m); background: var(--panel-2); }
+}
+
+/* computadora de pantalla ancha: la figura a la izquierda y el caso a la derecha, como en la práctica */
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+  .tarjeta { flex-direction: row; gap: clamp(16px, 2vw, 28px); max-width: 1360px; padding: 18px 84px 18px clamp(16px, 3vw, 40px); }
+  .t-figura, .tarjeta.respondida .t-figura { flex: 1.45 1 0; min-width: 0; min-height: 0; max-height: none; border: 1px solid var(--linea); border-radius: var(--r-lg); overflow: hidden; }
+  .t-cuerpo { flex: 1 1 0; min-width: 0; padding: 2px 6px 12px 2px; }
+  .tarjeta.sin-figura .t-cuerpo { max-width: 820px; margin-inline: auto; }
+  /* sin responder, el caso queda a media altura junto a la figura (con márgenes automáticos: si no cabe, no se corta) */
+  .tarjeta:not(.respondida) .t-cuerpo > :first-child { margin-top: auto; }
+  .tarjeta:not(.respondida) .t-cuerpo > :last-child { margin-bottom: auto; }
+}
+
+/* la hoja de ajustes */
+dialog.hoja {
+  width: min(560px, 100%); max-width: 100%; max-height: min(90dvh, 780px); margin: auto auto 0; padding: 0;
+  color: var(--tinta); background: var(--panel); border: 1px solid var(--linea-2); border-bottom: 0; border-radius: 18px 18px 0 0;
+  box-shadow: var(--sombra-alta); overflow: auto; overscroll-behavior: contain;
+}
+dialog.hoja::backdrop { background: rgba(6, 6, 5, .72); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+@media (min-width: 700px) { dialog.hoja { margin: auto; border-bottom: 1px solid var(--linea-2); border-radius: 18px; } }
+:root:not([data-movimiento="no"]) dialog.hoja[open] { animation: subir .22s ease-out; }
+.hoja-cuerpo { display: grid; gap: 16px; padding: 16px clamp(16px, 4vw, 24px) calc(18px + env(safe-area-inset-bottom)); }
+.hoja-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+button.hoja-cerrar { width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+.hoja hr { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--linea); }
+.hoja label.row { flex-wrap: nowrap; align-items: flex-start; }
+.hoja label.row > input { flex: none; margin-top: 1px; }
+.hoja label.row > span { line-height: 1.35; }
+.hoja-acciones button { flex: 1 1 auto; }
+
+/* «Tus favoritos» (scroll.html?ver=favoritos) */
+.favs { width: 100%; max-width: 1240px; margin-inline: auto; overflow-y: auto; display: grid; gap: 16px; align-content: start; padding: 18px clamp(14px, 4vw, 32px) calc(28px + env(safe-area-inset-bottom)); }
+.favs-cabeza { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 18px; }
+.favs-cabeza h1 { font-size: clamp(26px, 3vw, 36px); }
+.favs-grilla { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(45%, 190px), 1fr)); gap: 10px; }
+.fav { position: relative; min-width: 0; }
+.fav-abrir {
+  display: grid; height: 100%; color: var(--tinta); text-decoration: none;
+  background: var(--panel); border: 1px solid var(--linea); border-radius: var(--r-lg); overflow: hidden; transition: border-color var(--t);
+}
+.fav-abrir:hover { color: var(--tinta); border-color: var(--linea-3); }
+.fav-figura { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; background: #000; overflow: hidden; }
+.fav-figura img { width: 100%; height: 100%; object-fit: contain; }
+.fav-texto {
+  align-self: stretch; width: 100%; padding: 14px; font-size: var(--t-s); line-height: 1.45; color: var(--tinta-2); background: var(--panel-2);
+  display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; overflow: hidden;
+}
+.fav-pie { display: grid; gap: 2px; align-content: start; min-width: 0; padding: 8px 10px 10px; }
+.fav-titulo { font-size: var(--t-s); font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fav-sub { font-size: var(--t-xs); line-height: 1.35; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fav-estado { position: absolute; left: 8px; top: 8px; width: 26px; height: 26px; border-radius: 50%; background: center / 16px no-repeat; }
+.fav-estado.bien { background-color: var(--ok); background-image: var(--i-ok-oscuro); }
+.fav-estado.mal { background-color: var(--mal); background-image: var(--i-mal-oscuro); }
+.fav-estado.visto { background-color: var(--panel-3); border: 1px solid var(--linea-3); }
+.fav button.corazon, .fav button.corazon:not(:disabled):hover { position: absolute; top: 4px; right: 4px; background: rgba(12, 11, 9, .72); }
+.favs-importar, .favs-pasar, .favs-vacio { display: grid; gap: 12px; }
+.favs-pasar input { flex: 1 1 260px; font: 13px/1.3 var(--mono); }
+.favs-qr { width: 220px; height: 220px; border-radius: 8px; }
+
+/* en la portada: el Scroll infinito y Tus favoritos, arriba de «Practica a tu ritmo» */
+.atajos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; margin-bottom: 18px; }
+.atajo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 14px 16px; color: var(--tinta); text-decoration: none; }
+a.atajo:hover { color: var(--tinta); border-color: var(--linea-3); }
+.atajo.principal { border-color: var(--marca-borde); }
+.atajo > svg { width: 30px; height: 30px; flex: none; fill: none; stroke: var(--marca); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.atajo.favoritos > svg { stroke: var(--mal); fill: var(--mal); }
+.atajo .crece { flex: 1 1 170px; min-width: 0; display: grid; gap: 2px; }
+.atajo .crece small { font-size: var(--t-s); color: var(--mute); line-height: 1.4; }
+.atajo .boton { flex: none; }
+.atajo-minis { display: flex; gap: 4px; margin-top: 4px; }
+.atajo-minis img { width: 34px; height: 34px; object-fit: contain; background: #000; border-radius: 6px; border: 1px solid var(--linea); }
+
+/* la práctica: el corazón en la fila del número del caso */
+.qhead button.corazon { margin: -8px 0 -8px -4px; }
+
 /* ------------------------------------------------------------------ transiciones
    Entre páginas lo hace el navegador (View Transitions entre documentos: Chrome y Edge 126+, Safari 18.2+; donde no
    existe, como el Chrome 109 de Windows 7 o Firefox, la página nueva entra con la misma animación en CSS: ver

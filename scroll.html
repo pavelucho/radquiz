@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scroll infinito · RadQuiz</title>
+<meta name="theme-color" content="#0c0b09">
+<script>/* Animaciones: la elección de este aparato o, sin ella, la del sistema (app/movimiento.js). Va aquí para que nada empiece a moverse antes de saberlo. También decide la transición entre páginas (app/estilos.css, «transiciones»): sin animaciones no hay; al volver con «atrás» va al revés; y en un navegador sin transiciones entre páginas, el contenido entra con la misma animación en CSS. */
+try{var r=document.documentElement,m=localStorage.getItem("radquiz.movimiento");if(m!=="si"&&m!=="no")m=matchMedia("(prefers-reduced-motion: reduce)").matches?"no":"si";r.dataset.movimiento=m;addEventListener("pageswap",function(e){if(e.viewTransition&&r.dataset.movimiento==="no")e.viewTransition.skipTransition()});addEventListener("pagereveal",function(e){var t=e.viewTransition,a=window.navigation&&navigation.activation;if(!t)return;if(r.dataset.movimiento==="no")return t.skipTransition();if(a&&a.navigationType==="traverse"&&a.from&&a.entry&&a.entry.index<a.from.index){r.dataset.sentido="atras";t.finished.finally(function(){delete r.dataset.sentido})}});if(m==="si"&&!("CSSViewTransitionRule" in window)){r.dataset.entrada="pagina";setTimeout(function(){delete r.dataset.entrada},800)}}catch(e){}</script>
+<link rel="icon" href="app/marca.svg" type="image/svg+xml">
+<link rel="preload" href="app/fuentes/atkinson-next.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app/estilos.css">
+</head>
+<body class="pagina-scroll">
+<div class="scroll">
+  <header class="bar scroll-barra">
+    <a class="brand" href="./" title="Volver a la portada"><img class="logo" src="app/marca.svg" alt="RadQuiz" width="30" height="30"></a>
+    <button type="button" class="scroll-filtro" id="abrir-ajustes" aria-haspopup="dialog" title="Qué casos salen y cómo">
+      <span class="eyebrow">Scroll infinito</span><b id="nombre-filtro">Todos los temas</b></button>
+    <span class="spacer"></span>
+    <span class="scroll-cuenta" id="cuenta" aria-live="polite" title="Respuestas de esta sesión"></span>
+    <a class="boton scroll-favs" id="ir-favoritos" href="scroll.html?ver=favoritos" title="Tus favoritos" aria-label="Tus favoritos">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 4.6 13A4.7 4.7 0 0 1 11.3 6.4l.7.7.7-.7A4.7 4.7 0 0 1 19.4 13Z"/></svg>
+      <span id="n-favoritos"></span></a>
+  </header>
+  <main id="feed" class="feed" role="feed" aria-busy="true" aria-label="Casos, uno tras otro"><p class="feed-cargando muted">Cargando casos…</p></main>
+</div>
+
+<dialog class="hoja" id="ajustes" aria-labelledby="titulo-ajustes">
+  <form method="dialog" class="hoja-cuerpo" id="form-ajustes">
+    <div class="hoja-cabeza"><h2 id="titulo-ajustes">Qué casos salen</h2><button class="hoja-cerrar" value="cerrar" aria-label="Cerrar">✕</button></div>
+    <div class="campos">
+      <label class="grid-label">Segmento<select id="aj-segmento"></select></label>
+      <label class="grid-label" id="aj-bloque-area" hidden>Área<select id="aj-area"></select></label>
+    </div>
+    <label class="grid-label"><span>Diagnóstico o signo <span class="muted">(opcional)</span></span>
+      <input type="search" id="aj-q" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Por ejemplo: neumotórax"></label>
+    <div class="casillas">
+      <label class="row"><input type="checkbox" id="aj-texto"> <span>Incluir preguntas sin imagen <span class="muted">(de texto: física, gestión, protocolos)</span></span></label>
+      <label class="row"><input type="checkbox" id="aj-verificados"> <span>Solo casos verificados por un radiólogo</span></label>
+    </div>
+    <label class="grid-label">Respuesta
+      <select id="aj-modo">
+        <option value="alt">Con alternativas</option>
+        <option value="sin">Sin alternativas: la piensas, la ves y marcas si acertaste</option>
+      </select></label>
+    <div class="row hoja-acciones">
+      <button type="button" class="primary" id="aj-aplicar">Aplicar</button>
+      <button type="button" data-movimiento hidden></button>
+    </div>
+    <hr>
+    <div class="row">
+      <a class="boton" href="scroll.html?ver=favoritos">Tus favoritos</a>
+      <button type="button" id="aj-reiniciar">Empezar de nuevo</button>
+    </div>
+    <p class="src">Lo que respondes y tus favoritos se guardan solo en este aparato. «Empezar de nuevo» olvida esta
+      sesión del scroll (qué viste hoy), no tu avance ni tus favoritos.</p>
+  </form>
+</dialog>
+<script type="module" src="app/movimiento.js"></script>
+<script type="module" src="app/scroll.js"></script>
+</body>
+</html>
