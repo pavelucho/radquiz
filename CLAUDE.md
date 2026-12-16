@@ -570,6 +570,7 @@ JPG, lado mayor ≤ 1600 px, ≤ 250 KB, sin datos de pacientes. v1: solo open a
   carrusel de la respuesta, ampliar, filtro por segmento, caso compartido, favoritos (guardar, lista, quitar, pasar por
   enlace e importar, repasar en scroll), corazón en la práctica, portada. La lógica del orden, en Node. **No probado en
   un celular real**: falta ver en iOS y Android el gesto que pasa de la explicación (scroll anidado) al caso siguiente.
+  Desplegado el 2026-12-16 con el código de `d5bedd4`; comprobado en la web en línea (carga, figuras de Drive, responder).
 - Manual de uso por papel: `manual.html`, en línea. Camino con Git (alternativo):
   `tools/aprobar <carpeta> --revisor <usuario> --todos|--casos a,b [--estado publicado]`.
 - `referencia/` y `PROMPT_INICIO.md` están en `.gitignore`: solo locales (el respaldo del piloto tiene recortes ND).
@@ -579,7 +580,7 @@ JPG, lado mayor ≤ 1600 px, ≤ 250 KB, sin datos de pacientes. v1: solo open a
 1. **Poner el secreto de Firebase en GitHub.** Sin él, `reglas.yml` y `publicar.yml` terminan en verde pero solo
    avisan: ni las reglas ni la web se despliegan solas, y hay que hacerlo a mano (`tools/desplegar reglas`,
    `tools/desplegar web`) desde una terminal con la sesión de la CLI iniciada. Las reglas en línea están al día a
-   2026-10-10 (`estado/cierre` en `salas/` y margen de 8 s tras pasar la página en `lecturas_vivo/`); antes, 2026-10-09 (lecturas, `lecturas_vivo/`); antes, 2026-10-07 (`indice_casos`, salas de varios temas y `tableros/`) y la web a 2026-11-03 (desplegada con el código de `96da191`: ergonomía y arreglos, identidad nueva, animaciones y
+   2026-10-10 (`estado/cierre` en `salas/` y margen de 8 s tras pasar la página en `lecturas_vivo/`); antes, 2026-10-09 (lecturas, `lecturas_vivo/`); antes, 2026-10-07 (`indice_casos`, salas de varios temas y `tableros/`) y la web a 2026-12-16 (`d5bedd4`: scroll infinito y favoritos; antes, 2026-11-03, desplegada con el código de `96da191`: ergonomía y arreglos, identidad nueva, animaciones y
    transiciones, juntas desde sus ramas de la nube; antes, 2026-10-10, `387041b`: cierre del caso, respuestas al límite, sala abierta, rescate sin riesgo; antes, `b2e5e31`: lo que quedaba de una sala, un caso o una tanda anterior; antes, `88f6547`, el celular olvida la sala anterior; antes, 2026-10-08, `881ad30`: panel de la casilla del tablero que se cierra; antes, portada reordenada; antes, títulos que no se salen de su cuadro, tableros guardados, armado con IA, buscador en desplegable y los temas archivados con la clasificación nueva). Ojo: `tools/desplegar web` arma el sitio desde la carpeta de trabajo, con lo que haya
    sin commit; hay que desplegar con la carpeta limpia o desde una copia de `main` (`git worktree add … origin/main`).
    `tools/desplegar` es el mismo comando que corren los workflows. Necesita, en variables de entorno o en
