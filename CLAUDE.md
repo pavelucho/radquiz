@@ -608,7 +608,7 @@ JPG, lado mayor ≤ 1600 px, ≤ 250 KB, sin datos de pacientes. v1: solo open a
   usó solo el tramo limpio, y la hoja de contactos mostró dos cuadros con la elipse sin texto que el OCR no ve. Salió una
   falla: el cine esperaba la serie entera cortada para arrancar (~260 ms por bloque en una Mac, varios segundos en total);
   ahora arranca con el bloque del cuadro en pantalla, baja los demás hacia adelante y, si el cuadro siguiente no llegó,
-  espera en vez de saltarlo. PMC pide un reCAPTCHA para bajar los suplementos: Europe PMC los da por su API
+  espera en vez de saltarlo (`accadd0`, desplegado el mismo día). PMC pide un reCAPTCHA para bajar los suplementos: Europe PMC los da por su API
   (`/europepmc/webservices/rest/<PMCID>/supplementaryFiles`). Las figuras del ayudante traen un EXIF técnico (aviso del
   validador solo para figuras del repositorio; las de Drive no pasan por ahí).
 - Manual de uso por papel: `manual.html`, en línea. Camino con Git (alternativo):
@@ -620,7 +620,7 @@ JPG, lado mayor ≤ 1600 px, ≤ 250 KB, sin datos de pacientes. v1: solo open a
 1. **Poner el secreto de Firebase en GitHub.** Sin él, `reglas.yml` y `publicar.yml` terminan en verde pero solo
    avisan: ni las reglas ni la web se despliegan solas, y hay que hacerlo a mano (`tools/desplegar reglas`,
    `tools/desplegar web`) desde una terminal con la sesión de la CLI iniciada. Las reglas en línea están al día a
-   2026-10-10 (`estado/cierre` en `salas/` y margen de 8 s tras pasar la página en `lecturas_vivo/`); antes, 2026-10-09 (lecturas, `lecturas_vivo/`); antes, 2026-10-07 (`indice_casos`, salas de varios temas y `tableros/`) y la web a 2026-12-16 (`ed23deb`: series corte a corte y cines; antes, `d5bedd4`: scroll infinito y favoritos; antes, 2026-11-03, desplegada con el código de `96da191`: ergonomía y arreglos, identidad nueva, animaciones y
+   2026-10-10 (`estado/cierre` en `salas/` y margen de 8 s tras pasar la página en `lecturas_vivo/`); antes, 2026-10-09 (lecturas, `lecturas_vivo/`); antes, 2026-10-07 (`indice_casos`, salas de varios temas y `tableros/`) y la web a 2026-12-16 (`accadd0`: el cine arranca sin esperar la serie entera, desplegado desde una copia limpia de `main`; antes, `ed23deb`: series corte a corte y cines; antes, `d5bedd4`: scroll infinito y favoritos; antes, 2026-11-03, desplegada con el código de `96da191`: ergonomía y arreglos, identidad nueva, animaciones y
    transiciones, juntas desde sus ramas de la nube; antes, 2026-10-10, `387041b`: cierre del caso, respuestas al límite, sala abierta, rescate sin riesgo; antes, `b2e5e31`: lo que quedaba de una sala, un caso o una tanda anterior; antes, `88f6547`, el celular olvida la sala anterior; antes, 2026-10-08, `881ad30`: panel de la casilla del tablero que se cierra; antes, portada reordenada; antes, títulos que no se salen de su cuadro, tableros guardados, armado con IA, buscador en desplegable y los temas archivados con la clasificación nueva). Ojo: `tools/desplegar web` arma el sitio desde la carpeta de trabajo, con lo que haya
    sin commit; hay que desplegar con la carpeta limpia o desde una copia de `main` (`git worktree add … origin/main`).
    `tools/desplegar` es el mismo comando que corren los workflows. Necesita, en variables de entorno o en
