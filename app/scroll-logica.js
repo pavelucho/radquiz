@@ -16,6 +16,14 @@
 //     misma respuesta que uno respondido en los últimos 15 (la misma regla del tablero, app/tablero.js).
 //  6. Dificultad: se empieza en el nivel 2 y, cada 5 respuestas, sube si se acertaron 4 o 5 y baja si 2 o menos. Los
 //     casos del nivel buscado pesan más, sin excluir los demás. El residente no ve el nivel.
+//  7. Contraste: al fallar con alternativas, si la opción elegida es la respuesta de otro caso, ese caso sale 3 a 5
+//     tarjetas después (antes que el fallado vuelva), para comparar justo lo que se confundió. Intercalar enseña porque
+//     contrasta categorías parecidas (Birnbaum y cols., Mem Cognit 2013, doi:10.3758/s13421-012-0272-7), y comparar
+//     casos ayudó a aprender a leer radiografías de tórax (Kok y cols., Acad Radiol 2015, doi:10.1016/j.acra.2015.04.012).
+//  8. Áreas flojas: entre los casos nuevos (y los repasos), pesan más los de las áreas (segmento/área) donde se acierta
+//     menos, con lo respondido en este aparato; las áreas sin nada respondido reciben un empujón, para cubrir el temario.
+// El único fin es aprender (decisión del autor, 2026-12-16): nada pesa por gustar, por el corazón ni por el tiempo en
+// pantalla.
 // Las reglas 4 y 5 ceden (primero el segmento, después el tema, al final las figuras) antes que dejar la pantalla
 // vacía: con un filtro de un solo tema no hay con qué intercalar.
 
@@ -31,18 +39,33 @@ const PESO_NIVEL = [1, 0.45, 0.18, 0.08];      // por distancia al nivel buscado
 const MAX_SALTOS = 2;                          // un caso saltado dos veces no vuelve en la sesión
 const VUELVE_SALTADO = 12;                     // ni antes de 12 casos
 const GUARDAR_HISTORIAL = 300;
+const CONTRASTE = [3, 5];                      // el caso de la opción elegida sale entre 3 y 5 casos después
+const VENCE_CONTRASTE = 8;                     // si las reglas no lo dejan salir en 8 casos, ya no es contraste
+// Respuestas que no son una entidad: no traen contraste.
+const GENERICA = /^(todas|ninguna|ambas|ninguno)\b|\b(las|los) anteriores\b|^(a|b|c|d|e) y (a|b|c|d|e)$/;
+// Respuestas que solo se entienden dentro de su tema (el grado, el tipo o el estadio de una clasificación): contraste
+// solo con un caso del mismo tema.
+const DEL_TEMA = /^(grado|tipo|estadio|clase|nivel|categoria|patron|fase|zona|bi rads|li rads|ti rads|pi rads|o rads)\b|^.{0,3}$/;
+// Áreas flojas: lo respondido en un área se suaviza con 5 respuestas imaginarias al 70 %, así que una o dos respuestas
+// mueven poco. El peso va de 0,4 (un área dominada) a 2,5 (una floja), por la parte de fallos frente a ese 30 %.
+const PREVIO_N = 5;
+const PREVIO_BIEN = 3.5;
+const PESO_AREA = [0.4, 2.5];
+const EXPLORAR = 0.5;                          // empujón a un área sin respuestas: × 1,5, que baja con cada una
 
 export const normalTexto = (texto) => String(texto ?? "").toLowerCase().normalize("NFD")
   .replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9ñ]+/g, " ").trim();
 
 // Una entrada del catálogo, de un caso de un tema cargado.
-export function entradaDe(ruta, paquete, caso, { segmento, nivel } = {}) {
+// areas: las parejas «segmento/área» (o «segmento») del caso, la principal primero (parejasDe, app/cuestionario.js).
+export function entradaDe(ruta, paquete, caso, { segmento, nivel, areas } = {}) {
   const imagenes = caso.imagenes || [];
   return {
     clave: `${ruta}:${caso.id}`,
     ruta,
     id: caso.id,
     segmento: segmento || paquete.segmento,
+    areas: areas?.length ? areas : [segmento || paquete.segmento],
     nivel: nivel || 2,
     conImagen: imagenes.some((r) => r.mostrar_en === "pregunta"),
     figuras: imagenes.map((r) => `${paquete.id}/${r.ref}`),
@@ -61,8 +84,13 @@ export function vence(info) {
 // ------------------------------------------------------------------ la sesión
 // historial: lo que se mostró, en orden: { c: clave, r: null|"bien"|"mal"|"saltado", tipo }. Las posiciones son
 // absolutas (base + índice): al guardar se conservan los últimos 300 y base sube.
+// contraste: clave → { en: posición desde la que sale, de: clave del caso fallado }; contrastado: los que ya salieron
+// como contraste (una vez por sesión). Las sesiones guardadas antes no los tienen: se crean al usarlos.
 export function nuevaSesion(ahora = Date.now()) {
-  return { base: 0, historial: [], volver: {}, volvio: {}, saltos: {}, objetivo: 2, ventana: [], desdeRepaso: 0, inicio: ahora, t: ahora };
+  return {
+    base: 0, historial: [], volver: {}, volvio: {}, saltos: {}, contraste: {}, contrastado: {}, objetivo: 2, ventana: [],
+    desdeRepaso: 0, inicio: ahora, t: ahora,
+  };
 }
 
 export const posicionSiguiente = (s) => s.base + s.historial.length;
@@ -70,7 +98,16 @@ export const entradaEn = (s, pos) => s.historial[pos - s.base] || null;
 
 export function agregar(sesion, clave, tipo) {
   const pos = posicionSiguiente(sesion);
-  sesion.historial.push({ c: clave, r: null, tipo });
+  const h = { c: clave, r: null, tipo };
+  const pendiente = sesion.contraste?.[clave];
+  if (pendiente) {
+    if (tipo === "contraste") {
+      h.de = pendiente.de;
+      (sesion.contrastado ||= {})[clave] = true;
+    }
+    delete sesion.contraste[clave];
+  }
+  sesion.historial.push(h);
   if (tipo === "vuelve") {
     delete sesion.volver[clave];
     sesion.volvio[clave] = true;
@@ -89,8 +126,87 @@ export function quitarUltimo(sesion) {
     sesion.volver[h.c] = posicionSiguiente(sesion);
     delete sesion.volvio[h.c];
   }
+  if (h.tipo === "contraste") {
+    (sesion.contraste ||= {})[h.c] = { en: posicionSiguiente(sesion), de: h.de };
+    if (sesion.contrastado) delete sesion.contrastado[h.c];
+  }
   if (h.tipo === "nuevo") sesion.desdeRepaso = Math.max(0, sesion.desdeRepaso - 1);
   return h;
+}
+
+// Fallar eligiendo la respuesta de otro caso: ese caso queda para salir 3 a 5 tarjetas después de la del fallo (pos),
+// para comparar. Devuelve la entrada elegida o null. Solo con alternativas: sin ellas no se sabe qué se confundió.
+export function programarContraste(sesion, catalogo, clave, pos, elegida, { azar = Math.random } = {}) {
+  const origen = catalogo.get(clave);
+  const respuesta = normalTexto(elegida);
+  if (!origen || !respuesta || respuesta === origen.respuesta || GENERICA.test(respuesta)) return null;
+  const ultimaVez = new Map();
+  sesion.historial.forEach((h, i) => ultimaVez.set(h.c, sesion.base + i));
+  const soloDelTema = DEL_TEMA.test(respuesta);
+  const candidatos = [];
+  for (const e of catalogo.values()) {
+    if (e.respuesta !== respuesta || e.clave === clave) continue;
+    if (soloDelTema && e.ruta !== origen.ruta) continue;
+    if (e.figuras.some((f) => origen.figuras.includes(f))) continue;   // la misma figura: no sería otro caso
+    if (sesion.volver[e.clave] !== undefined || sesion.contraste?.[e.clave] || sesion.contrastado?.[e.clave]) continue;
+    // Visto hace poco, o ya planeado detrás del fallado: no hace falta traerlo.
+    if (ultimaVez.has(e.clave) && ultimaVez.get(e.clave) >= pos - LEJOS_RESPUESTA) continue;
+    candidatos.push(e);
+  }
+  if (!candidatos.length) return null;
+  // El del mismo tema primero: habla el mismo idioma (la misma técnica, la misma clasificación). Entre ellos, por nivel.
+  const mismo = candidatos.filter((e) => e.ruta === origen.ruta);
+  const lista = mismo.length ? mismo : candidatos;
+  const elegido = elegirPonderado(lista, (e) => PESO_NIVEL[Math.min(3, Math.abs((e.nivel || 2) - sesion.objetivo))], azar);
+  (sesion.contraste ||= {})[elegido.clave] = {
+    en: pos + CONTRASTE[0] + Math.floor(azar() * (CONTRASTE[1] - CONTRASTE[0] + 1)),
+    de: clave,
+  };
+  return elegido;
+}
+
+// ------------------------------------------------------------------ áreas flojas
+// Lo respondido en este aparato, por área: Map «segmento/área» → { bien, n }, con n = casos respondidos y bien = los
+// que nunca se fallaron. No basta la última respuesta: un caso fallado vuelve hasta acertarlo, y acertarlo de memoria
+// no dice que el área se domine (lo que importa es cómo irá el próximo caso nuevo). Con «k» (aciertos seguidos) y «n»
+// (veces respondido) de app/avance.js, k < n es que se falló alguna vez; sin ellos, vale la última respuesta.
+export function rendimientoPorArea(catalogo, info) {
+  const porArea = new Map();
+  for (const e of catalogo.values()) {
+    const i = info(e) || {};
+    if (!i.estado) continue;
+    const bien = Number.isInteger(i.k) && Number.isInteger(i.n) ? i.k >= i.n : i.estado === "bien";
+    for (const a of e.areas || [e.segmento]) {
+      if (!porArea.has(a)) porArea.set(a, { bien: 0, n: 0 });
+      const r = porArea.get(a);
+      r.n += 1;
+      if (bien) r.bien += 1;
+    }
+  }
+  return porArea;
+}
+
+// La parte de aciertos de un área, suavizada: con pocas respuestas se queda cerca del 70 %.
+export const aciertoEstimado = (r) => ((r?.bien || 0) + PREVIO_BIEN) / ((r?.n || 0) + PREVIO_N);
+
+export function pesoDeArea(porArea, area) {
+  const r = porArea.get(area);
+  const flojo = (1 - aciertoEstimado(r)) / (1 - PREVIO_BIEN / PREVIO_N);
+  const peso = Math.min(PESO_AREA[1], Math.max(PESO_AREA[0], flojo));
+  return peso * (1 + EXPLORAR / (1 + (r?.n || 0)));
+}
+
+// Un caso de varias áreas pesa como la más floja.
+const pesoDeEntrada = (porArea, e) => Math.max(...(e.areas || [e.segmento]).map((a) => pesoDeArea(porArea, a)));
+
+// Las áreas en que más se falla, para decirlo en la pausa: con al menos «minimo» casos respondidos (con 3, una sola
+// falla de más ya nombraba un área) y menos del 60 % estimado sin fallar.
+export function areasFlojas(porArea, { minimo = 5, cuantas = 2 } = {}) {
+  return [...porArea.entries()]
+    .filter(([, r]) => r.n >= minimo && aciertoEstimado(r) < 0.6)
+    .sort((a, b) => aciertoEstimado(a[1]) - aciertoEstimado(b[1]))
+    .slice(0, cuantas)
+    .map(([area, r]) => ({ area, bien: r.bien, n: r.n }));
 }
 
 // El resultado de la tarjeta en «pos»: "bien", "mal" o "saltado" (pasó sin responder).
@@ -189,12 +305,19 @@ export function siguiente(catalogo, sesion, info, { ahora = Date.now(), azar = M
   const previo = pos - 1 > sesion.base ? catalogo.get(entradaEn(sesion, pos - 2)?.c) : null;
   const segmentoRepetido = anterior && previo && anterior.segmento === previo.segmento ? anterior.segmento : null;
 
-  const vuelven = [], nuevos = [], repasos = [], adelantados = [], reciclables = [];
+  const vuelven = [], contrastes = [], nuevos = [], repasos = [], adelantados = [], reciclables = [];
   const reciclar = Math.min(20, Math.floor(catalogo.size / 2));
   for (const e of catalogo.values()) {
     const objetivoVuelta = sesion.volver[e.clave];
     if (objetivoVuelta !== undefined) {
       if (pos >= objetivoVuelta) vuelven.push({ e, orden: objetivoVuelta });
+      continue;
+    }
+    // Un contraste pendiente queda reservado hasta su turno; si las reglas no lo dejaron salir a tiempo, vuelve a ser
+    // un caso como los demás.
+    const contraste = sesion.contraste?.[e.clave];
+    if (contraste && pos <= contraste.en + VENCE_CONTRASTE) {
+      if (pos >= contraste.en) contrastes.push({ e, orden: contraste.en });
       continue;
     }
     const visto = ultimaVez.get(e.clave);
@@ -221,6 +344,7 @@ export function siguiente(catalogo, sesion, info, { ahora = Date.now(), azar = M
   const principales = [];
   const reserva = [];
   if (vuelven.length) principales.push([vuelven, "vuelve"]);
+  if (contrastes.length) principales.push([contrastes, "contraste"]);
   const tocaRepaso = repasos.length && (sesion.desdeRepaso >= NUEVOS_POR_REPASO || !nuevos.length);
   if (tocaRepaso) principales.push([repasos, "repaso"]);
   if (nuevos.length) principales.push([nuevos, "nuevo"]);
@@ -252,24 +376,32 @@ export function siguiente(catalogo, sesion, info, { ahora = Date.now(), azar = M
     }
   }
 
-  const pesoNivel = ({ e }) => PESO_NIVEL[Math.min(3, Math.abs((e.nivel || 2) - sesion.objetivo))];
+  // El peso de cada caso: su nivel frente al buscado y lo floja que está su área (regla 8).
+  const porArea = tipo === "vuelve" || tipo === "contraste" ? null : rendimientoPorArea(catalogo, info);
+  const pesoArea = new Map();
+  const deArea = (e) => {
+    if (!pesoArea.has(e.clave)) pesoArea.set(e.clave, pesoDeEntrada(porArea, e));
+    return pesoArea.get(e.clave);
+  };
+  const peso = ({ e }) => PESO_NIVEL[Math.min(3, Math.abs((e.nivel || 2) - sesion.objetivo))] * deArea(e);
   let elegida;
-  if (tipo === "vuelve") {
+  if (tipo === "vuelve" || tipo === "contraste") {
     elegida = lista.reduce((a, b) => (b.orden < a.orden ? b : a));
   } else if (tipo === "nuevo") {
-    // Primero el tema (más casos, más peso, pero con raíz cuadrada: un tema de 500 no tapa a los de 30), después el
-    // caso, por su nivel.
+    // Primero el tema (más casos, más peso, pero con raíz cuadrada: un tema de 500 no tapa a los de 30; y más si sus
+    // casos son de áreas flojas), después el caso, por su nivel y su área.
     const porRuta = new Map();
     for (const x of lista) {
       if (!porRuta.has(x.e.ruta)) porRuta.set(x.e.ruta, []);
       porRuta.get(x.e.ruta).push(x);
     }
-    const ruta = elegirPonderado([...porRuta.keys()], (r) => Math.sqrt(porRuta.get(r).length), azar);
-    elegida = elegirPonderado(porRuta.get(ruta), pesoNivel, azar);
+    const media = (xs) => xs.reduce((s, x) => s + deArea(x.e), 0) / xs.length;
+    const ruta = elegirPonderado([...porRuta.keys()], (r) => Math.sqrt(porRuta.get(r).length) * media(porRuta.get(r)), azar);
+    elegida = elegirPonderado(porRuta.get(ruta), peso, azar);
   } else {
-    // Repaso: los más vencidos (o los respondidos hace más tiempo) primero, entre ellos por nivel.
+    // Repaso: los más vencidos (o los respondidos hace más tiempo) primero, entre ellos por nivel y área.
     const primeros = [...lista].sort((a, b) => a.orden - b.orden).slice(0, 8);
-    elegida = elegirPonderado(primeros, pesoNivel, azar);
+    elegida = elegirPonderado(primeros, peso, azar);
   }
   return { entrada: elegida.e, tipo };
 }

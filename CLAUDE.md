@@ -571,6 +571,32 @@ JPG, lado mayor ≤ 1600 px, ≤ 250 KB, sin datos de pacientes. v1: solo open a
   enlace e importar, repasar en scroll), corazón en la práctica, portada. La lógica del orden, en Node. **No probado en
   un celular real**: falta ver en iOS y Android el gesto que pasa de la explicación (scroll anidado) al caso siguiente.
   Desplegado el 2026-12-16 con el código de `d5bedd4`; comprobado en la web en línea (carga, figuras de Drive, responder).
+  Recomendación y «Sin opciones» (2026-12-16, pedido del autor: un modo de tocar y ver la respuesta, y recomendar el
+  siguiente caso según lo visto, «meramente con fines educativos para alcanzar el mejor desempeño académico»: nada pesa
+  por gustar, por el corazón ni por el tiempo en pantalla). Todo con lo que ya guarda el aparato, sin Firebase:
+  - **Contraste** (regla 7 de `app/scroll-logica.js`, `programarContraste()`): al fallar con alternativas, si la opción
+    elegida es la respuesta exacta (normalizada) de otro caso, ese caso sale 3 a 5 tarjetas después, antes de que vuelva
+    el fallado; el del mismo tema primero, nunca uno con la misma figura, una vez por sesión, y vence si las reglas no lo
+    dejan salir en 8. Sin respuestas genéricas («Todas las anteriores») y «Grado 3», «Tipo II»… solo dentro del tema.
+    Antes de responderlo no se marca (delataría la respuesta); después, «Para comparar…» y «Ver aquel caso ↑». En los
+    temas del repositorio, el 54 % de los casos tiene un distractor que es la respuesta de otro (el 90 %, del mismo
+    tema). Evidencia: Birnbaum 2013 (doi:10.3758/s13421-012-0272-7) y Kok 2015 (doi:10.1016/j.acra.2015.04.012).
+  - **Áreas flojas** (regla 8, `rendimientoPorArea()`): por segmento/área (`parejasDe`), la parte de casos respondidos
+    que nunca se fallaron (k ≥ n en el avance: la última respuesta no sirve, porque el fallado vuelve hasta acertarlo de
+    memoria), suavizada con 5 respuestas al 70 %; peso de 0,4 a 2,5 y × 1,5 a un área sin respuestas (cubrir el
+    temario), en los casos nuevos y los repasos. En una simulación con los temas reales y un área al 30 %, esa área pasó
+    del 24 % al 35 % de los casos sin romper el intercalado. La pausa cada 15 lo dice: «Te traigo más casos de
+    Musculoesquelético · Muñeca y mano (fallaste 7 de 9)», desde 5 casos respondidos y menos del 60 %.
+  - **«Sin opciones»** en la cabecera de cada caso sin responder (el mismo modo de los ajustes y de la práctica);
+    tocar el texto del caso también revela (no en el primer medio segundo de la tarjeta, por el toque que frena el
+    deslizamiento); autocalificación **Acerté · Casi · Fallé** (teclas 1, 2, 3; en la práctica siguen 1 y 2): «Casi»
+    cuenta como fallo (`casi: true` en el avance), porque al ver la respuesta uno cree que la tenía (Dunlosky y Rawson,
+    Learn Instr 2012, doi:10.1016/j.learninstruc.2011.08.003). Arreglado de paso: una tarjeta revelada sin calificar ya
+    no vuelve a mostrar las opciones al cambiar de modo (se podía responder con la respuesta vista).
+  Probado: la lógica en Node (contraste, genéricas, vencimiento, sesiones viejas, pesos y una simulación de 400 casos
+  con los temas reales sin figuras repetidas cerca) y en el navegador con los datos de producción, a 375 × 812 y
+  1280 × 800 (contraste real Bennett → Barton, interruptor, tocar el texto, «Casi», pausa con el área floja). No
+  desplegado todavía; no probado en un celular real.
 - Series corte a corte y cines (2026-12-16, pedido del autor: «casos scrolleables para todas las modalidades», como en
   Radiopaedia). Radiopaedia, medido en un caso real: un JPEG por corte (630 px, 30–110 KB), un solo `<img>` que cambia de
   `src`, las anotaciones como datos y, en el celular, un interruptor «SCROLL». Aquí, lo más corto sobre lo que ya había:

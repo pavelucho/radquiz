@@ -88,6 +88,7 @@ let sesion = L.nuevaSesion();
 const tarjetas = [];
 let actual = -1;
 let masLejos = -1;             // la tarjeta más avanzada que se llegó a ver (se puede volver atrás)
+let actualDesde = 0;           // cuándo la actual llegó a la vista
 let secuencia = [];            // modo favoritos: las claves, en orden
 let iFav = 0;
 let favoritosAvisado = false;
@@ -102,7 +103,7 @@ function info(e) {
   const caso = casoDe.get(e.clave);
   const r = avanceDe(e.ruta).casos[e.id];
   const estado = estadoDe(caso, r);
-  return estado ? { estado, t: r.t, k: r.k } : {};
+  return estado ? { estado, t: r.t, k: r.k, n: r.n } : {};
 }
 
 // ------------------------------------------------------------------ pequeñas piezas
@@ -165,7 +166,9 @@ function incorporar(ruta, datos) {
   const publicados = (paquete.casos || []).filter((c) => c.estado === "publicado");
   let conImagen = 0;
   for (const caso of publicados) {
-    const e = L.entradaDe(ruta, paquete, caso, { segmento: segmentoDe(caso, paquete), nivel: nivelDe(caso) });
+    const e = L.entradaDe(ruta, paquete, caso, {
+      segmento: segmentoDe(caso, paquete), nivel: nivelDe(caso), areas: parejasDe(caso, paquete.segmento),
+    });
     casoDe.set(e.clave, caso);
     if (e.conImagen) conImagen += 1;
     else if (!pref.texto && !textoForzado && (!hayCriterio(criterio) || coincide(resumenCaso(caso, paquete.segmento), criterio, paquete.titulo))) excluidosPorTexto += 1;
@@ -315,7 +318,9 @@ function virtualizar() {
   }
 }
 
-const esLibre = (t) => (t.resp ? t.resp.m === "sin" : modo === "sin" && !t.caso.requiere_opciones);
+// Revelada sin calificar, sigue sin alternativas aunque cambie el modo: si no, se respondería con las opciones después
+// de haber visto la respuesta.
+const esLibre = (t) => (t.resp ? t.resp.m === "sin" : t.revelada || (modo === "sin" && !t.caso.requiere_opciones));
 const estaRevelado = (t) => Boolean(t.resp) || (esLibre(t) && t.revelada);
 
 function ordenDe(t) {
@@ -420,11 +425,16 @@ function despuesHTML(t) {
     const ok = t.resp.elegida === caso.correcta;
     veredicto = `<div class="verdict ${ok ? "ok" : "no"}"><span>${ok ? "Correcto" : `Incorrecto<span class="era">Era la ${letra}: ${esc(correcta)}</span>`}</span></div>`;
   } else if (t.resp?.m === "sin") {
-    veredicto = `<div class="verdict ${t.resp.ok ? "ok" : "no"}">${t.resp.ok ? "Acertaste" : "Fallaste"} <small>· lo marcaste tú</small></div>`;
+    const { ok, casi } = t.resp;
+    veredicto = `<div class="verdict ${ok ? "ok" : casi ? "casi" : "no"}">${ok ? "Acertaste" : casi ? "Casi" : "Fallaste"}
+      <small>· ${casi ? "cuenta como fallo: vuelve pronto" : "lo marcaste tú"}</small></div>`;
   }
+  // «Casi»: el grupo sí, la entidad no. Cuenta como fallo para el repaso: al verla, uno tiende a creer que la tenía.
   const califica = libre && !t.resp ? `<div class="autocalif" role="group" aria-label="¿Acertaste?"><span>¿La tenías?</span>
       <button type="button" class="si" data-a="acerte">Acerté <kbd>1</kbd></button>
-      <button type="button" class="no" data-a="falle">Fallé <kbd>2</kbd></button></div>` : "";
+      <button type="button" class="casi" data-a="casi" title="En parte (el grupo, no la entidad): cuenta como fallo para el repaso">Casi <kbd>2</kbd></button>
+      <button type="button" class="no" data-a="falle">Fallé <kbd>3</kbd></button></div>` : "";
+  const contraste = contrasteHTML(t);
   const alternativas = libre ? `<details><summary>Las alternativas eran</summary><ol class="alternativas">${indices.map((o) =>
     `<li class="${o === caso.correcta ? "correcta" : ""}">${esc(caso.opciones[o])}</li>`).join("")}</ol></details>` : "";
   const leyendas = (caso.imagenes || []).map((r) => paquete.imagenes?.[r.ref]).filter((i) => i && i.leyenda_original)
@@ -435,8 +445,8 @@ function despuesHTML(t) {
   // explicación sigue después. Calificado, todo junto como con alternativas.
   const respuesta = `<div class="ans">Respuesta: ${libre ? "" : `${letra}. `}${esc(correcta)}</div>`;
   const explicacion = califica
-    ? `<div class="exp t-ans">${respuesta}</div>${califica}<div class="exp md">${md(caso.explicacion)}</div>`
-    : `<div class="exp md">${respuesta}${md(caso.explicacion)}</div>`;
+    ? `<div class="exp t-ans">${respuesta}</div>${califica}${contraste}<div class="exp md">${md(caso.explicacion)}</div>`
+    : `${contraste}<div class="exp md">${respuesta}${md(caso.explicacion)}</div>`;
   return `${veredicto}
     ${explicacion}
     ${caso.perla ? `<div class="pearl md"><b>Perla:</b> ${md(caso.perla)}</div>` : ""}
@@ -450,6 +460,20 @@ function despuesHTML(t) {
     <p class="t-sigue" aria-hidden="true">Desliza hacia arriba para el siguiente</p>`;
 }
 
+// Un caso que vino a contrastar lo que se confundió (app/scroll-logica.js, regla 7): al responderlo, de dónde viene.
+// Antes de responder no se dice nada: delataría la respuesta.
+function contrasteHTML(t) {
+  if (t.tipoPlan !== "contraste" || !t.de) return "";
+  const origen = casoDe.get(t.de);
+  if (!origen) return "";
+  const aquella = origen.opciones[origen.correcta];
+  const esta = t.caso.opciones[t.caso.correcta];
+  const visto = tarjetas.some((x) => x.clave === t.de && x.i < t.i);
+  return `<div class="t-contraste"><p><b>Para comparar.</b> Hace un rato elegiste «${esc(esta)}» en un caso cuya respuesta
+      era «${esc(aquella)}». Aquí sí es «${esc(esta)}»: ¿en qué se diferencian?</p>
+    ${visto ? `<button type="button" class="enlace" data-a="ver-origen">Ver aquel caso ↑</button>` : ""}</div>`;
+}
+
 function cuerpoHTML(t) {
   const { caso } = t;
   const { paquete } = datosDe.get(t.ruta);
@@ -460,11 +484,13 @@ function cuerpoHTML(t) {
   const repite = L.normalTexto(paquete.titulo).includes(L.normalTexto(segmento));
   return `<div class="t-cabeza"><p class="tema t-origen" title="${esc(paquete.titulo)}">${segmento && !repite ? `${esc(segmento)}<span aria-hidden="true"> · </span>` : ""}${esc(paquete.titulo)}</p>
       ${t.tipoPlan === "vuelve" || t.tipoPlan === "repaso" ? `<span class="badge t-repaso" title="${t.tipoPlan === "vuelve" ? "Lo fallaste hace un rato" : "Le tocaba repaso"}">Repaso</span>` : ""}
+      ${revelado ? "" : `<button type="button" class="t-modo" data-a="modo" aria-pressed="${modo === "sin"}"
+        title="Sin opciones: piensas la respuesta, la ves y marcas si acertaste. Vale desde este caso, y también en la práctica.">Sin opciones</button>`}
       ${corazonHTML(t.clave)}</div>
     <div class="stem md" id="stem-${t.i}">${md(caso.enunciado)}</div>
     ${modo === "sin" && !libre && !t.resp ? `<p class="src">Esta pregunta necesita ver las opciones.</p>` : ""}
     ${libre ? (revelado ? "" : `<div class="t-libre"><button type="button" class="primary lg" data-a="revelar">Ver respuesta</button>
-      <p class="src">Piensa tu respuesta antes de verla.</p></div>`) : opcionesHTML(t)}
+      <p class="src">Piensa tu respuesta antes de verla. Para verla, toca el botón o el texto del caso.</p></div>`) : opcionesHTML(t)}
     ${revelado ? despuesHTML(t) : ""}`;
 }
 
@@ -473,6 +499,7 @@ function pintarCaso(t) {
   pintarFiguras(t);
   t.el.querySelector(".t-cuerpo").innerHTML = cuerpoHTML(t);
   t.el.classList.toggle("respondida", estaRevelado(t));
+  t.el.classList.toggle("por-revelar", esLibre(t) && !estaRevelado(t));
   t.el.classList.toggle("sin-figura", !refsDe(t).length);
   if (esFavorito(t.clave)) completarFavorito(t.clave, fichaFavorito(t.caso, datosDe.get(t.ruta).paquete, datosDe.get(t.ruta).imagen));
 }
@@ -487,6 +514,7 @@ function repintarRespuesta(t) {
   cuerpo.innerHTML = cuerpoHTML(t);
   cuerpo.scrollTop = antes;
   t.el.classList.toggle("respondida", estaRevelado(t));
+  t.el.classList.toggle("por-revelar", esLibre(t) && !estaRevelado(t));
   t.el.classList.toggle("sin-figura", !refsDe(t).length);
   requestAnimationFrame(() => {
     const v = cuerpo.querySelector(".verdict") || cuerpo.querySelector(".autocalif") || cuerpo.querySelector(".exp .ans");
@@ -519,6 +547,8 @@ function responder(t, original) {
   const ok = original === t.caso.correcta;
   t.resp = { m: "alt", elegida: original };
   registrar(t, { m: "alt", r: huella(t.caso.opciones[original]) }, ok);
+  // La opción elegida es la respuesta de otro caso: ese sale unas tarjetas después, para comparar.
+  if (!ok && !modoFavoritos && L.programarContraste(sesion, catalogo, t.clave, t.pos, t.caso.opciones[original])) guardarSesion();
   t.recien = true;
   repintarRespuesta(t);
   t.recien = false;
@@ -531,11 +561,27 @@ function revelar(t) {
   repintarRespuesta(t);
 }
 
-function calificar(t, ok) {
+function calificar(t, ok, casi = false) {
   if (t.resp || !t.revelada) return;
-  t.resp = { m: "sin", ok };
-  registrar(t, { m: "sin", ok, c: huella(t.caso.opciones[t.caso.correcta]) }, ok);
+  const marca = casi ? { casi: true } : {};
+  t.resp = { m: "sin", ok, ...marca };
+  registrar(t, { m: "sin", ok, c: huella(t.caso.opciones[t.caso.correcta]), ...marca }, ok);
   repintarRespuesta(t);
+}
+
+// «Sin opciones», desde la cabecera del caso: el mismo modo de los ajustes y de la práctica.
+function alternarModo(t) {
+  modo = modo === "sin" ? "alt" : "sin";
+  guardarModo(modo);
+  tarjetas.forEach((x) => { if (x.tipo === "caso" && x.pintada && !x.resp) repintarRespuesta(x); });
+  t.el.querySelector(".t-modo")?.focus({ preventScroll: true });
+  aviso(modo === "sin" ? "Sin opciones: piensas la respuesta y después la ves. También en la práctica."
+    : "Con opciones otra vez. También en la práctica.");
+}
+
+function irAlOrigen(t) {
+  const origen = tarjetas.filter((x) => x.clave === t.de && x.i < t.i).pop();
+  if (origen) ir(origen.i);
 }
 
 function alternarCorazon(t, boton) {
@@ -587,8 +633,23 @@ function corteHTML(t) {
     <p class="lead">${r.respondidos ? `Acertaste el ${pct} %` : "No respondiste ninguno"}${r.saltados ? ` · saltaste ${r.saltados}` : ""}.</p>
     ${r.mal ? `<p class="src">${r.mal === 1 ? "El que fallaste vuelve" : `Los ${r.mal} que fallaste vuelven`} más adelante, y otra vez mañana: así se fija.</p>` : ""}
     ${total.respondidos > r.respondidos ? `<p class="src">En esta sesión: ${total.bien} de ${total.respondidos}.</p>` : ""}
+    ${flojasHTML()}
     <div class="row t-pausa-acciones"><a class="boton" href="./">Terminar por hoy</a></div>
     <p class="t-sigue" aria-hidden="true">Desliza hacia arriba para seguir</p>`;
+}
+
+// Las áreas en que más falla, con lo respondido en este aparato (app/scroll-logica.js, regla 8): el scroll ya trae más
+// casos de ellas, y aquí se dice por qué.
+const nombreArea = (clave) => {
+  const [seg, area] = clave.split("/");
+  return area ? `${SEGMENTOS[seg] || seg} · ${AREAS[seg]?.[area] || area}` : SEGMENTOS[seg] || seg;
+};
+function flojasHTML() {
+  if (modoFavoritos) return "";
+  const flojas = L.areasFlojas(L.rendimientoPorArea(catalogo, info));
+  if (!flojas.length) return "";
+  const partes = flojas.map((f) => `<b>${esc(nombreArea(f.area))}</b> (fallaste ${f.n - f.bien} de ${f.n})`);
+  return `<p class="src t-flojas">Te traigo más casos de ${partes.join(" y de ")}: es donde más te cuesta.</p>`;
 }
 
 function finHTML() {
@@ -651,7 +712,8 @@ function agregarCaso(clave, tipoPlan, posExistente = null) {
   const datos = datosDe.get(ruta);
   const pos = posExistente ?? L.agregar(sesion, clave, tipoPlan);
   const segmento = segmentoDe(caso, datos.paquete);
-  const t = nuevaTarjeta({ tipo: "caso", clave, ruta, id, caso, pos, tipoPlan, segmento, resp: null });
+  const de = L.entradaEn(sesion, pos)?.de || null;   // contraste: el caso fallado del que viene
+  const t = nuevaTarjeta({ tipo: "caso", clave, ruta, id, caso, pos, tipoPlan, segmento, de, resp: null });
   casosDesdeCorte += 1;
   guardarSesion();
   return t;
@@ -718,6 +780,7 @@ function ponerActual(i) {
   // Pasar hacia adelante sin responder es saltar: no se anota en el avance y el caso vuelve más tarde.
   if (previa?.tipo === "caso" && i > actual && !previa.resp) L.anotarResultado(sesion, previa.pos, "saltado");
   actual = i;
+  actualDesde = performance.now();
   masLejos = Math.max(masLejos, i);
   const t = tarjetas[i];
   if (t.tipo === "corte") pintar(t);   // el resumen, con lo último respondido
@@ -757,12 +820,19 @@ feed.addEventListener("click", (e) => {
   const opcion = e.target.closest("button.opt");
   if (opcion && !opcion.disabled) return responder(t, Number(opcion.dataset.original));
   const boton = e.target.closest("[data-a]");
+  // Sin opciones, tocar el texto del caso también muestra la respuesta; no si la tarjeta acaba de llegar (el toque que
+  // frena el deslizamiento) ni al seleccionar texto.
+  if (!boton && e.target.closest(".stem") && t.i === actual && esLibre(t) && !estaRevelado(t)
+    && performance.now() - actualDesde > 500 && !String(getSelection?.() || "")) return revelar(t);
   if (!boton) return;
   const accion = boton.dataset.a;
   if (accion === "favorito") alternarCorazon(t, boton);
   else if (accion === "revelar") revelar(t);
   else if (accion === "acerte") calificar(t, true);
+  else if (accion === "casi") calificar(t, false, true);
   else if (accion === "falle") calificar(t, false);
+  else if (accion === "modo") alternarModo(t);
+  else if (accion === "ver-origen") irAlOrigen(t);
   else if (accion === "figura") irAFigura(t, Number(boton.dataset.n));
   else if (accion === "compartir") compartir(t);
   else if (accion === "reportar") reportar(t.ruta, t.id, boton);
@@ -801,8 +871,8 @@ document.addEventListener("keydown", (e) => {
       alternarCorazon(t, t.el.querySelector(".corazon"));
     } else if (tecla === "enter" && !sobreBoton && esLibre(t) && !t.revelada) {
       revelar(t);
-    } else if ((tecla === "1" || tecla === "2") && esLibre(t) && t.revelada && !t.resp) {
-      calificar(t, tecla === "1");
+    } else if (["1", "2", "3"].includes(tecla) && esLibre(t) && t.revelada && !t.resp) {
+      calificar(t, tecla === "1", tecla === "2");
     } else if (tecla === "arrowright" || tecla === "arrowleft") {
       const carrusel = t.el.querySelector(".t-carrusel");
       if (carrusel && carrusel.children.length > 1) {
@@ -998,7 +1068,7 @@ function restaurarRespuesta(t) {
   if (!h || (h.r !== "bien" && h.r !== "mal")) return;
   const r = avanceDe(t.ruta).casos[t.id];
   if (!r) return;
-  if (r.m === "sin") t.resp = { m: "sin", ok: r.ok };
+  if (r.m === "sin") t.resp = { m: "sin", ok: r.ok, ...(r.casi ? { casi: true } : {}) };
   else {
     const elegida = t.caso.opciones.findIndex((o) => huella(o) === r.r);
     if (elegida >= 0) t.resp = { m: "alt", elegida };

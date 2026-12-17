@@ -1863,6 +1863,41 @@ header.scroll-barra {
 .t-cabeza { display: flex; align-items: center; gap: 6px; min-height: 40px; margin: -4px -6px -6px 0; }
 .t-origen { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .t-repaso { flex: none; color: var(--marca); border-color: var(--marca-borde); background: var(--marca-suave); }
+/* «Sin opciones», a mano en cada caso sin responder: el mismo modo de los ajustes y de la práctica. Un punto vacío o
+   lleno dice si está puesto, además del color. En pantallas táctiles el blanco llega a 44 px sin agrandar la píldora. */
+button.t-modo, button.t-modo:not(:disabled):hover {
+  position: relative; flex: none; min-height: 32px; padding: 4px 11px; gap: 7px;
+  font-size: var(--t-s); color: var(--tinta-2); background: transparent; border: 1px solid var(--linea-2); border-radius: 999px;
+}
+button.t-modo:not(:disabled):hover { color: var(--tinta); border-color: var(--linea-3); }
+button.t-modo[aria-pressed="true"], button.t-modo[aria-pressed="true"]:not(:disabled):hover {
+  color: var(--marca); background: var(--marca-suave); border-color: var(--marca-borde);
+}
+button.t-modo::before { content: ""; flex: none; width: 9px; height: 9px; border: 1.5px solid currentColor; border-radius: 50%; }
+button.t-modo[aria-pressed="true"]::before { background: currentColor; }
+@media (pointer: coarse) {
+  button.t-modo { min-height: 34px; }
+  button.t-modo::after { content: ""; position: absolute; inset: -5px -2px; }
+}
+/* sin opciones, el texto del caso también muestra la respuesta */
+.tarjeta.por-revelar .stem { cursor: pointer; }
+/* «Casi»: entre el verde y el rojo, el amarillo de la marca; cuenta como fallo para el repaso */
+.autocalif .casi { color: var(--marca); background: var(--marca-suave); border-color: var(--marca-borde); }
+.autocalif .casi::before { content: "≈"; display: grid; place-items: center; font-size: 20px; line-height: 1; }
+.tarjeta .autocalif button { flex: 1 1 92px; gap: 6px; padding-inline: 8px; }
+/* en el celular no hay teclas: sin ellas, los tres caben en una fila desde 320 px */
+@media (pointer: coarse) { .tarjeta .autocalif kbd { display: none; } }
+.verdict.casi { color: var(--marca); background: var(--marca-suave); border: 1px solid var(--marca-borde); }
+.verdict.casi::before { content: "≈"; display: grid; place-items: center; font-size: 20px; font-weight: 700; color: var(--marca-tinta); background-color: var(--marca); }
+/* el caso que vino a contrastar lo que se confundió */
+.t-contraste {
+  display: grid; gap: 6px; justify-items: start; padding: 10px 14px;
+  font-size: var(--t-ui); line-height: 1.45; border-left: 3px solid var(--marca); background: var(--panel-2); border-radius: 0 var(--r) var(--r) 0;
+}
+.t-contraste p { margin: 0; }
+.t-contraste .enlace { font-size: var(--t-ui); }
+@media (pointer: coarse) { .t-contraste .enlace { min-height: 44px; } }
+.t-flojas b { color: var(--tinta); }
 .tarjeta .stem { font-size: clamp(17px, .5vw + 15px, 20px); line-height: 1.42; }
 .tarjeta.sin-figura .stem { font-size: clamp(19px, 1vw + 15px, 24px); line-height: 1.38; }
 .tarjeta .opts { gap: 7px; }
