@@ -595,8 +595,9 @@ JPG, lado mayor ≤ 1600 px, ≤ 250 KB, sin datos de pacientes. v1: solo open a
     no vuelve a mostrar las opciones al cambiar de modo (se podía responder con la respuesta vista).
   Probado: la lógica en Node (contraste, genéricas, vencimiento, sesiones viejas, pesos y una simulación de 400 casos
   con los temas reales sin figuras repetidas cerca) y en el navegador con los datos de producción, a 375 × 812 y
-  1280 × 800 (contraste real Bennett → Barton, interruptor, tocar el texto, «Casi», pausa con el área floja). No
-  desplegado todavía; no probado en un celular real.
+  1280 × 800 (contraste real Bennett → Barton, interruptor, tocar el texto, «Casi», pausa con el área floja).
+  Desplegado el 2026-12-16 con el código de `c35fdb9`, desde una copia limpia; comprobado en la web en línea (el
+  interruptor sale y las figuras de Drive cargan). No probado en un celular real.
 - Series corte a corte y cines (2026-12-16, pedido del autor: «casos scrolleables para todas las modalidades», como en
   Radiopaedia). Radiopaedia, medido en un caso real: un JPEG por corte (630 px, 30–110 KB), un solo `<img>` que cambia de
   `src`, las anotaciones como datos y, en el celular, un interruptor «SCROLL». Aquí, lo más corto sobre lo que ya había:
@@ -646,7 +647,7 @@ JPG, lado mayor ≤ 1600 px, ≤ 250 KB, sin datos de pacientes. v1: solo open a
 1. **Poner el secreto de Firebase en GitHub.** Sin él, `reglas.yml` y `publicar.yml` terminan en verde pero solo
    avisan: ni las reglas ni la web se despliegan solas, y hay que hacerlo a mano (`tools/desplegar reglas`,
    `tools/desplegar web`) desde una terminal con la sesión de la CLI iniciada. Las reglas en línea están al día a
-   2026-10-10 (`estado/cierre` en `salas/` y margen de 8 s tras pasar la página en `lecturas_vivo/`); antes, 2026-10-09 (lecturas, `lecturas_vivo/`); antes, 2026-10-07 (`indice_casos`, salas de varios temas y `tableros/`) y la web a 2026-12-16 (`accadd0`: el cine arranca sin esperar la serie entera, desplegado desde una copia limpia de `main`; antes, `ed23deb`: series corte a corte y cines; antes, `d5bedd4`: scroll infinito y favoritos; antes, 2026-11-03, desplegada con el código de `96da191`: ergonomía y arreglos, identidad nueva, animaciones y
+   2026-10-10 (`estado/cierre` en `salas/` y margen de 8 s tras pasar la página en `lecturas_vivo/`); antes, 2026-10-09 (lecturas, `lecturas_vivo/`); antes, 2026-10-07 (`indice_casos`, salas de varios temas y `tableros/`) y la web a 2026-12-16 (`c35fdb9`: contraste, áreas flojas y «Sin opciones» en el scroll; antes, `accadd0`: el cine arranca sin esperar la serie entera, desplegado desde una copia limpia de `main`; antes, `ed23deb`: series corte a corte y cines; antes, `d5bedd4`: scroll infinito y favoritos; antes, 2026-11-03, desplegada con el código de `96da191`: ergonomía y arreglos, identidad nueva, animaciones y
    transiciones, juntas desde sus ramas de la nube; antes, 2026-10-10, `387041b`: cierre del caso, respuestas al límite, sala abierta, rescate sin riesgo; antes, `b2e5e31`: lo que quedaba de una sala, un caso o una tanda anterior; antes, `88f6547`, el celular olvida la sala anterior; antes, 2026-10-08, `881ad30`: panel de la casilla del tablero que se cierra; antes, portada reordenada; antes, títulos que no se salen de su cuadro, tableros guardados, armado con IA, buscador en desplegable y los temas archivados con la clasificación nueva). Ojo: `tools/desplegar web` arma el sitio desde la carpeta de trabajo, con lo que haya
    sin commit; hay que desplegar con la carpeta limpia o desde una copia de `main` (`git worktree add … origin/main`).
    `tools/desplegar` es el mismo comando que corren los workflows. Necesita, en variables de entorno o en
