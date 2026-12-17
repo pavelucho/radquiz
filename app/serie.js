@@ -326,7 +326,10 @@ function preparar(visor) {
   const d = (visor.d = datosDe(serie));
   const total = Math.ceil(serie.cortes / serie.por_bloque);
   const b0 = bloqueDe(serie, visor.corte);
-  const orden = [...Array(total).keys()].sort((a, b) => Math.abs(a - b0) - Math.abs(b - b0));
+  // Un cine se reproduce hacia adelante y da la vuelta: sus bloques, en ese orden.
+  const orden = serie.tipo === "cine"
+    ? [...Array(total).keys()].map((k) => (b0 + k) % total)
+    : [...Array(total).keys()].sort((a, b) => Math.abs(a - b0) - Math.abs(b - b0));
   visor.preparada = (async () => {
     for (const b of orden) {
       await cargarBloque(serie, d, b);
@@ -377,19 +380,27 @@ function alternar(visor) {
   visor.play?.setAttribute("aria-label", "Pausar el cine");
   if (visor.play) visor.play.textContent = "❚❚";
   visor.reproduciendo = -1;
-  preparar(visor).then(() => {
+  // No espera la serie entera (cortar cada bloque lleva su tiempo, más en un celular): arranca con el bloque del
+  // cuadro en pantalla y los demás siguen llegando mientras se reproduce.
+  preparar(visor);
+  const { serie } = visor;
+  cargarBloque(serie, visor.d, bloqueDe(serie, visor.corte)).then(() => {
     if (visor.reproduciendo !== -1) return;
     let antes = performance.now();
     const paso = (ahora) => {
       if (!visor.img.isConnected || document.hidden) return detener(visor);
       if (ahora - antes >= 1000 / fps) {
-        antes = ahora;
-        ir(visor, visor.corte + 1);
+        const siguiente = (visor.corte % serie.cortes) + 1;
+        // Si el cuadro siguiente todavía no llegó, el cine espera en el actual en vez de saltarlo.
+        if (visor.d.urls[siguiente - 1]) {
+          antes = ahora;
+          ir(visor, siguiente);
+        }
       }
       visor.reproduciendo = requestAnimationFrame(paso);
     };
     visor.reproduciendo = requestAnimationFrame(paso);
-  });
+  }, () => detener(visor));
 }
 
 function detener(visor) {

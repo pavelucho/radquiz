@@ -601,6 +601,16 @@ JPG, lado mayor ≤ 1600 px, ≤ 250 KB, sin datos de pacientes. v1: solo open a
   celular real, contra figuras de Drive en producción ni con una serie real: falta la primera, con su fuente y licencia.
   Desplegado el 2026-12-16 con el código de `ed23deb`; comprobado en la web en línea que el visor carga y que la práctica
   y el scroll infinito siguen igual, con las figuras de Drive (ningún tema publicado tiene series todavía).
+  Primera prueba con series reales el mismo día, en un tema local que no se publica: la TC coronal de un caso de
+  Radiopaedia (apendicitis, rID 88418, CC BY-NC-SA 3.0; 44 cortes, 3 bloques, 2,4 MB) y un cine de 78 cuadros sacado del
+  video de un artículo CC BY (hiperestimulación ovárica, Thimm 2026, doi 10.5070/M5.52324; 5 bloques, 1,9 MB). El OCR
+  encontró en el video rótulos que daban la respuesta («massive, polycystic ovary») y una lámina con el diagnóstico: se
+  usó solo el tramo limpio, y la hoja de contactos mostró dos cuadros con la elipse sin texto que el OCR no ve. Salió una
+  falla: el cine esperaba la serie entera cortada para arrancar (~260 ms por bloque en una Mac, varios segundos en total);
+  ahora arranca con el bloque del cuadro en pantalla, baja los demás hacia adelante y, si el cuadro siguiente no llegó,
+  espera en vez de saltarlo. PMC pide un reCAPTCHA para bajar los suplementos: Europe PMC los da por su API
+  (`/europepmc/webservices/rest/<PMCID>/supplementaryFiles`). Las figuras del ayudante traen un EXIF técnico (aviso del
+  validador solo para figuras del repositorio; las de Drive no pasan por ahí).
 - Manual de uso por papel: `manual.html`, en línea. Camino con Git (alternativo):
   `tools/aprobar <carpeta> --revisor <usuario> --todos|--casos a,b [--estado publicado]`.
 - `referencia/` y `PROMPT_INICIO.md` están en `.gitignore`: solo locales (el respaldo del piloto tiene recortes ND).
